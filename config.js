@@ -1,6 +1,4 @@
-/* إعدادات مشروع Firebase الجديد (جِسر). املا القيم بين علامات التنصيص.
-   طول ما apiKey فاضي الموقع شغال «وضع تجربة» على جهازك بس. */
-window.FIREBASE_CONFIG = {
+    const firebaseConfig = {
   apiKey: "AIzaSyBwXtbS-ODsTGcm572Egri0upAy_Ytum7I",
   authDomain: "jisr-be731.firebaseapp.com",
   projectId: "jisr-be731",
