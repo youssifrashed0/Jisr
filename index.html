@@ -93,6 +93,25 @@ body.zen{background:radial-gradient(circle at 50% 30%,#2a1e66,#05061a 70%)}
 body.zen nav,body.zen #fab,body.zen #status,body.zen #view>:not(.focus){display:none}
 body.zen .focus{grid-column:1/-1;max-width:520px;width:100%;margin:4vh auto;background:transparent;border:0;box-shadow:none;color:#fff;--solid:#0d0f2b;--ink:#fff;--mute:#b9bce6;--line:#2f3266}
 body.zen .focus button:not(.pri){color:#fff}
+#presence{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:8px 12px;margin-bottom:10px;grid-column:1/-1}
+.dot2{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--mute)}.dot2.on{background:#10b981}
+.chessb{direction:ltr;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;max-width:520px;aspect-ratio:1;margin:auto;border:4px solid var(--d);border-radius:8px}
+.chessb button{position:relative;padding:0;border:0;border-radius:0;background:var(--l);font-size:min(9vw,44px);line-height:1;transform:none;box-shadow:none;min-width:0;min-height:0}
+.chessb button.dk{background:var(--d)}.chessb button.last{box-shadow:inset 0 0 0 99px #ffe14d66}.chessb button.sel{box-shadow:inset 0 0 0 4px #10b981}.chessb button.chk{box-shadow:inset 0 0 0 99px #ef444499}
+.chessb button.can::after{content:"";position:absolute;inset:36%;border-radius:50%;background:#10b981cc}
+.goal{border-top:1px solid var(--line);padding:10px 0}.tl{position:relative;height:12px;border-radius:9px;background:var(--line)}.tl i{display:block;height:100%;border-radius:9px;background:var(--main)}.tl s{position:absolute;top:-4px;width:3px;height:20px;background:var(--coral)}
+.sw{width:36px;height:36px;border-radius:8px;border:1px solid var(--line)}body:has(.chessb) #fab{display:none}
+#presence{display:grid;grid-template-columns:1fr auto;gap:10px;background:none;border:0;padding:0;margin-bottom:12px}
+.who,.coins,.acts{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:10px 14px}
+.who{display:flex;align-items:center;gap:12px;min-width:0}.who.on{border-color:#10b981}.who small,.coins small{display:block;color:var(--mute);font-size:.75rem}
+.face{position:relative;flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:1.7rem;background:var(--soft);border:3px solid var(--line)}
+.who.on .face::after{content:"";position:absolute;bottom:-1px;left:-1px;width:14px;height:14px;border-radius:50%;background:#10b981;border:3px solid var(--solid)}
+.face.gold{border-color:#f5a524}.face.fire{border-color:#ef4444;box-shadow:0 0 14px #f97316}.face.rain{border-color:transparent;background:linear-gradient(var(--solid),var(--solid)) padding-box,conic-gradient(#ef4444,#f5a524,#10b981,#3b82f6,#8b5cf6,#ef4444) border-box}
+.coins{text-align:center;text-decoration:none;color:inherit;align-content:center}.coins b{font:1.5rem Lalezar,sans-serif;white-space:nowrap}
+.acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+[data-bg=space] body{background:radial-gradient(800px 500px at 80% 0,#6d28d955,transparent 70%),radial-gradient(700px 500px at 0 80%,#1d4ed855,transparent 70%),var(--bg)}
+[data-bg=forest] body{background:radial-gradient(900px 600px at 50% 100%,#15803d55,transparent 70%),var(--bg)}
+[data-bg=sunset] body{background:linear-gradient(160deg,#f9731640,#db277733 50%,transparent),var(--bg)}
 </style>
 </head>
 <body>
@@ -276,7 +295,7 @@ function toggleTask(id){ const t=data[me]?.[id]; if(!t) return; const on=!isDone
 
 /* ───── أدوات العرض ───── */
 function toast(t){ $("toast").textContent=t; $("toast").hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>$("toast").hidden=true,4000); }
-function party(){ for(let i=0;i<50;i++){ const s=document.createElement("span"); s.className="spark"; s.textContent=["🎉","✨","⭐","🌟"][i%4]; s.style.left=Math.random()*100+"vw"; s.style.animationDelay=Math.random()*.6+"s"; document.body.append(s); setTimeout(()=>s.remove(),3200); } }
+function party(){ for(let i=0;i<50;i++){ const s=document.createElement("span"); s.className="spark"; s.textContent=worn("fx")[2]||["🎉","✨","⭐","🌟"][i%4]; s.style.left=Math.random()*100+"vw"; s.style.animationDelay=Math.random()*.6+"s"; document.body.append(s); setTimeout(()=>s.remove(),3200); } }
 const btn=(act,label,arg="",cls="")=>`<button type="button" class="${cls}" data-a="${act}" data-v="${e(arg)}">${label}</button>`;
 const card=(title,body,extra="",cls="")=>`<section class="card ${cls}">${title?`<div class="row between"><h2>${title}</h2>${extra}</div>`:""}${body}</section>`;
 const empty=t=>`<p class="mute">${t}</p>`;
@@ -335,7 +354,7 @@ function rings(items){ return `<div class="rings"><svg viewBox="0 0 150 150">${i
   <div class="grow">${items.map(([n,,,c,label])=>`<div><span class="k" style="background:${c}"></span>${n}<p class="mute">${label}</p></div>`).join("")}</div></div>`; }
 
 const AVATARS=["🧑‍🎓","🦅","🐪","🦁","🐺","🚀","⚽","🎮","👑","🌙"];
-const av=u=>P(u).avatar||(city(u)[2]==="AE"?"🦅":"🐪");
+const av=u=>AVS[P(u).wear?.av]?.[2]||P(u).avatar||(city(u)[2]==="AE"?"🦅":"🐪");
 const bridgeState=()=>{ const f=friend(), a=totalMin(me)*KM_PER_MIN, b=f?totalMin(f)*KM_PER_MIN:0, sum=a+b, crossed=Math.floor(sum/BRIDGE_KM), part=crossed?(sum%BRIDGE_KM)/sum:1, eg=city(me)[2]==="EG";
   return {sum,crossed,eg:(eg?a:b)*part,ae:(eg?b:a)*part}; };
 function scene(){
@@ -424,7 +443,7 @@ plan(){ const left=list("lesson").filter(l=>!l.lv), tasks=list("task").filter(x=
   return card("🧭 المخطط الذكي",`<p>عندك <b>${left.length}</b> درس لسه ما ذاكرتهوش. المخطط بيوزّعهم على الأيام لحد ما قبل الامتحان بأسبوعين، ويحطهم في مهامك.</p><p class="mute">تاريخ النهاية: ${fmtDay(end)} (تغيّره من الإعدادات). ضيف دروسك الأول من «موادي».</p><div class="row">${btn("makePlan","وزّعلي الدروس","","pri")}${tasks.length?btn("clearPlan","امسح الخطة"):""}</div>`,"","wide")
   +card("الخطة الجاية",tasks.slice(0,20).map(x=>taskRow(x)).join("")||empty("مفيش خطة لسه."),"","wide"); },
 year(){ const f=friend(); return card("📅 آخر ٦ شهور",heat(me)+`<p class="mute">كل مربع يوم، وكل ما يغمق يبقى اشتغلت أكتر.</p>`,"","wide")+(f?card("📅 "+e(nameOf(f)),heat(f),"","wide"):""); },
-more(){ return `<div class="tiles">${[["board","🎨","السبورة"],["plan","🧭","المخطط الذكي"],["schedule","🗓️","جدول الأسبوع"],["year","📅","خريطة السنة"],["subjects","📚","موادي ودروسي"],["exams","📝","امتحاناتي"],["grades","📈","درجاتي"],["cards","🃏","بطاقات المراجعة"],["worship","🕌","الصلاة والعادات"],["bridge","🌉","الجسر"],["badges","🏅","الأوسمة"],["settings","⚙️","الإعدادات"]].map(([h,i,n])=>`<a href="#${h}"><i>${i}</i>${n}</a>`).join("")}</div>`; },
+more(){ return `<div class="tiles">${[["board","🎨","السبورة"],["plan","🧭","المخطط الذكي"],["goals","🎯","خطتي"],["missions","🔥","المهمات"],["chess","♟️","الشطرنج"],["shop","🛍️","المتجر"],["schedule","🗓️","جدول الأسبوع"],["year","📅","خريطة السنة"],["subjects","📚","موادي ودروسي"],["exams","📝","امتحاناتي"],["grades","📈","درجاتي"],["cards","🃏","بطاقات المراجعة"],["worship","🕌","الصلاة والعادات"],["bridge","🌉","الجسر"],["badges","🏅","الأوسمة"],["settings","⚙️","الإعدادات"]].map(([h,i,n])=>`<a href="#${h}"><i>${i}</i>${n}</a>`).join("")}</div>`; },
 subjects(){
   return subs().map(s=>{ const l=list("lesson").filter(x=>x.subj===s.id).sort((a,b)=>a.at-b.at), week=lastDays(7).reduce((a,d)=>a+(dayDoc(d).study?.[s.id]||0),0);
     return card(e(s.i+" "+s.n),meter("التقدم",l.filter(x=>x.lv>0).length+" من "+l.length,l.length?100*l.filter(x=>x.lv>0).length/l.length:0,s.c)+`<p class="mute">ذاكرتها الأسبوع ده ${hrs(week)}</p>`
@@ -688,6 +707,183 @@ const ping=()=>{ if(me&&ready&&!DEMO&&!document.hidden) mySet({online:Date.now()
 setInterval(ping,60000); setTimeout(ping,4000);
 document.addEventListener("visibilitychange",()=>{ ping(); drawChat(); });
 addEventListener("hashchange",()=>{ $("dlg").close(); const go=()=>{ render(true); scrollTo(0,0); }; document.startViewTransition&&!matchMedia("(prefers-reduced-motion:reduce)").matches?document.startViewTransition(go):go(); });
+
+/* ───── إضافات: الحضور · الشطرنج · المخطط · المتجر ───── */
+/*ENGINE*/
+const FILES="abcdefgh", sqName=i=>FILES[i%8]+(8-(i>>3)), mine=(p,w)=>p!=="."&&(p===p.toUpperCase())===w;
+const startPos=()=>({b:[..."rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR"],w:true,c:"KQkq",ep:-1,half:0});
+const DIRS={n:[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]],b:[[1,1],[1,-1],[-1,1],[-1,-1]],r:[[1,0],[-1,0],[0,1],[0,-1]]};
+DIRS.q=DIRS.k=[...DIRS.b,...DIRS.r];
+const at=(x,y)=>x<0||x>7||y<0||y>7?-1:y*8+x;
+function attacked(b,s,byW){ const x=s%8,y=s>>3, is=(i,set)=>i>=0&&mine(b[i],byW)&&set.includes(b[i].toLowerCase());
+  if([-1,1].some(d=>is(at(x+d,y+(byW?1:-1)),"p"))) return true;
+  if(DIRS.n.some(([dx,dy])=>is(at(x+dx,y+dy),"n"))||DIRS.k.some(([dx,dy])=>is(at(x+dx,y+dy),"k"))) return true;
+  return [["b","bq"],["r","rq"]].some(([k,set])=>DIRS[k].some(([dx,dy])=>{ for(let n=1;;n++){ const i=at(x+dx*n,y+dy*n); if(i<0) return false; if(b[i]!==".") return is(i,set); } })); }
+const inCheck=(s,w=s.w)=>attacked(s.b,s.b.indexOf(w?"K":"k"),!w);
+function pseudo(s){ const out=[], {b,w}=s;
+  b.forEach((p,f)=>{ if(!mine(p,w)) return; const k=p.toLowerCase(), x=f%8, y=f>>3;
+    const push=t=>{ if(k==="p"&&(t<8||t>55)) for(const q of "qrbn") out.push({f,t,q}); else out.push({f,t}); };
+    if(k==="p"){ const d=w?-1:1, one=at(x,y+d);
+      if(one>=0&&b[one]==="."){ push(one); const two=at(x,y+2*d); if(y===(w?6:1)&&b[two]===".") push(two); }
+      for(const dx of [-1,1]){ const t=at(x+dx,y+d); if(t>=0&&(mine(b[t],!w)||t===s.ep)) push(t); } return; }
+    for(const [dx,dy] of DIRS[k]) for(let n=1;;n++){ const t=at(x+dx*n,y+dy*n); if(t<0||mine(b[t],w)) break; push(t); if(b[t]!=="."||k==="n"||k==="k") break; }
+    if(k==="k"&&f===(w?60:4)&&!inCheck(s)){ const R=w?"R":"r";
+      if(s.c.includes(w?"K":"k")&&b[f+3]===R&&b[f+1]==="."&&b[f+2]==="."&&!attacked(b,f+1,!w)) push(f+2);
+      if(s.c.includes(w?"Q":"q")&&b[f-4]===R&&b[f-1]==="."&&b[f-2]==="."&&b[f-3]==="."&&!attacked(b,f-1,!w)) push(f-2); } });
+  return out; }
+function apply(s,m){ const b=s.b.slice(), p=b[m.f], k=p.toLowerCase(), take=b[m.t]!==".";
+  b[m.t]=m.q?(s.w?m.q.toUpperCase():m.q):p; b[m.f]=".";
+  if(k==="p"&&m.t===s.ep) b[m.t+(s.w?8:-8)]=".";
+  if(k==="k"&&Math.abs(m.t-m.f)===2){ const from=m.t>m.f?m.f+3:m.f-4, to=(m.f+m.t)/2; b[to]=b[from]; b[from]="."; }
+  let c=s.c; for(const [i,l] of [[60,"KQ"],[4,"kq"],[63,"K"],[56,"Q"],[7,"k"],[0,"q"]]) if(m.f===i||m.t===i) for(const ch of l) c=c.replace(ch,"");
+  return {b,w:!s.w,c,ep:k==="p"&&Math.abs(m.t-m.f)===16?(m.f+m.t)/2:-1,half:k==="p"||take?0:s.half+1}; }
+const legal=s=>pseudo(s).filter(m=>!inCheck(apply(s,m),s.w));
+const uci=m=>sqName(m.f)+sqName(m.t)+(m.q||"");
+/*END*/
+
+/* ── حالة المباراة: كل لاعب بيكتب نقلاته في بياناته هو بس ── */
+let sel=-1;
+function game(){ const all=Object.keys(users).flatMap(u=>list("chess",u)); if(!all.length) return null;
+  const top=all.sort((a,b)=>b.at-a.at||(a.gid<b.gid?1:-1))[0], docs=all.filter(d=>d.gid===top.gid), moves=Object.assign({},...docs.map(d=>d.m||{}));
+  let s=startPos(), last=null, n=0; const seen={}, key=()=>{ const k=s.b.join("")+s.w+s.c+(legal(s).some(m=>m.t===s.ep&&s.b[m.f].toLowerCase()==="p")?s.ep:""); return seen[k]=(seen[k]||0)+1; }; let reps=key();
+  while(moves[n]){ const m=legal(s).find(x=>uci(x)===moves[n]); if(!m) break; s=apply(s,m); last=m; n++; reps=Math.max(reps,key()); }
+  const resigned=docs.find(d=>d.resign)?.resign, can_=legal(s).length, other=Object.keys(users).find(u=>u!==top.w);
+  const minor=s.b.filter(p=>p!=="."&&p.toLowerCase()!=="k");
+  const over=resigned?nameOf(resigned)+" استسلم":!can_?(inCheck(s)?"كش مات! الفايز "+nameOf(s.w?other:top.w):"تعادل: مفيش نقلة متاحة"):s.half>=100?"تعادل: قاعدة الخمسين نقلة":reps>=3?"تعادل: الوضع اتكرر 3 مرات":(!minor.length||(minor.length===1&&"bn".includes(minor[0].toLowerCase())))?"تعادل: القطع مش كفاية للمات":"";
+  return {...top,s,n,last,over,white:top.w===me}; }
+const chessSet=(g,d)=>itemSet("chess-"+g.gid,{k:"chess",gid:g.gid,w:g.w,at:g.at,...d});
+
+const BOARDS={wood:["خشب كلاسيك",0,"#f0d9b5","#b58863"],sea:["بحر الخليج",150,"#dbeafe","#3b82c4"],nile:["ضفاف النيل",300,"#eef2d5","#5f8f4e"],royal:["ملكي",600,"#f5e6ff","#6d4aa8"],rose:["وردي",350,"#ffe4ec","#c0567a"],night:["ليل",800,"#8a93b8","#2b3158"]};
+const SETS={std:["أبيض وأسود",0,"#fff","#111"],gold:["دهب وكحلي",250,"#ffd45c","#1c2456"],coral:["مرجاني وزمردي",400,"#ff8fa3","#064e3b"],ice:["تلج ونبيتي",500,"#bae6fd","#7f1d3a"]};
+const EMBLEMS={none:["بدون",0,""],star:["نجمة",100,"🌟"],crown:["تاج الملك",500,"👑"],rocket:["صاروخ",250,"🚀"],lion:["الأسد",350,"🦁"],gem:["الجوهرة",900,"💎"]};
+const FRAMES={none:["بدون",0,""],gold:["إطار دهبي",300,"🟡"],fire:["إطار ناري",500,"🔥"],rain:["إطار قوس قزح",750,"🌈"]};
+const BGS={none:["الأصلية",0,""],space:["الفضاء",400,"🌌"],forest:["الغابة",400,"🌲"],sunset:["الغروب",400,"🌇"]};
+const SHOP={b:["رقعة الشطرنج",BOARDS,"wood"],p:["قطع الشطرنج",SETS,"std"],e:["شارة جنب اسمك",EMBLEMS,"none"],fr:["إطار صورتك (بيظهر لصاحبك)",FRAMES,"none"],bg:["خلفية الموقع",BGS,"none"]};
+const worn=(t,u=me)=>SHOP[t][1][P(u).wear?.[t]]||SHOP[t][1][SHOP[t][2]];
+const hits=u=>list("goal",u).reduce((a,g)=>a+Object.values(g.hit||{}).filter(Boolean).length,0);
+const wallet=()=>stats(me).xp+hits(me)*20+boostPts()+list("chest").reduce((a,x)=>a+x.pts,0)-list("buy").reduce((a,x)=>a+x.price,0);
+
+PAGES.chess=()=>{ const g=game(), f=friend();
+  const start=`<div class="row">${btn("cNew","ابدأ بالأبيض","w","pri")}${btn("cNew","ابدأ بالأسود","b")}</div>`;
+  if(!f) return card("♟️ الشطرنج",empty("صاحبك لازم يدخل الموقع مرة واحدة الأول."),"","wide");
+  if(!g) return card("♟️ الشطرنج",empty("مفيش مباراة لسه.")+start,"","wide");
+  const [,,light,dark]=worn("b"), turnMine=g.s.w===g.white&&!g.over, targets=sel<0?[]:legal(g.s).filter(m=>m.f===sel).map(m=>m.t), chk=inCheck(g.s)?g.s.b.indexOf(g.s.w?"K":"k"):-1;
+  const cells=[...Array(64)].map((_,v)=>{ const i=g.white?v:63-v, p=g.s.b[i], isW=p===p.toUpperCase(), col=worn("p",isW===g.white?me:f)[isW?2:3];
+    const cls=[((i%8)+(i>>3))%2?"dk":"", i===sel?"sel":"", g.last&&(i===g.last.f||i===g.last.t)?"last":"", targets.includes(i)?"can":"", i===chk?"chk":""].join(" ");
+    return `<button type="button" class="${cls}" data-a="cTap" data-v="${i}" aria-label="${sqName(i)} ${p==="."?"":p}">${p==="."?"":`<span style="color:${col};-webkit-text-stroke:1px ${isW?"#222":"#eee"}">${{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"}[p.toLowerCase()]}\uFE0E</span>`}</button>`; }).join("");
+  return card("♟️ إنت ضد "+e(nameOf(f)),`<p><b>${g.over?"🏁 "+e(g.over):(turnMine?"دورك إنت":"مستنيين "+e(nameOf(f)))+(chk>=0?" · كش!":"")}</b></p><div class="chessb" style="--l:${light};--d:${dark}">${cells}</div><p class="mute">إنت ${g.white?"الأبيض":"الأسود"} · عدد النقلات ${g.n}</p>`+(g.over?start:`<div class="row">${btn("cResign","استسلم")}</div>`),btn("go2","🛍️ المتجر","shop"),"wide"); };
+
+/* ── المخطط الزمني ── */
+const DN=["الأحد","الاتنين","التلات","الأربع","الخميس","الجمعة","السبت"];
+const wd=d=>new Date(d+"T12:00Z").getUTCDay();
+const span=(a,b,days)=>{ let n=0; for(let d=a;d<=b;d=add(d,1)) if(days.includes(wd(d))) n++; return n; };
+function calc(g,u){ const t=today(u), log=g.log||{}, done=Object.values(log).reduce((a,b)=>a+b,0), now=log[t]||0, before=done-now;
+  const studyDay=g.days.includes(wd(t)), left=t<=g.due?span(t,g.due,g.days):0;
+  const need=done>=g.total&&!now?0:left?(studyDay?Math.ceil((g.total-before)/left):0):g.total-before;
+  const all=span(g.start,g.due,g.days), past=Math.min(all,span(g.start,add(t,-1),g.days)), expect=all?g.total*past/all:g.total;
+  const state=done>=g.total?"✅ خلصت":t>g.due?"⛔ الميعاد عدى":before+1e-9<Math.floor(expect)?"⚠️ متأخر":done>expect+need?"🚀 سابق الخطة":"👌 ماشي مظبوط";
+  return {done,now,need,expect,state,studyDay,left}; }
+function goals(u,own){ const gs=list("goal",u).sort((a,b)=>a.due.localeCompare(b.due));
+  return gs.map(g=>{ const c=calc(g,u), pct=100*c.done/g.total;
+    return `<div class="goal"><div class="row between"><b>${e(subj(g.subj,u).i)} ${e(g.t)}</b><span>${c.state}</span></div>
+    <div class="tl"><i style="width:${Math.min(100,pct)}%"></i><s style="right:${Math.min(100,100*c.expect/g.total)}%" title="المفروض تكون هنا"></s></div>
+    <p class="mute">${c.done} من ${g.total} ${e(g.unit)} · من ${fmtDay(g.start)} لحد ${fmtDay(g.due)} · فاضل ${c.left} يوم مذاكرة</p>
+    <p>النهارده: <b>${c.now} من ${Math.max(0,c.need)}</b>${c.studyDay?"":" (يوم راحة)"}</p>${own?`<div class="row">${btn("gLog","+ سجّل إنجاز",g.id,"pri")}${btn("del","🗑",g.id,"ghost")}</div>`:""}</div>`; }).join("")||empty(own?"ضيف أول مادة وميعاد خلاصها.":"لسه ما كتبش خطته."); }
+PAGES.goals=()=>{ const f=friend(); return card("🎯 خطتي",goals(me,true),btn("gNew","+ مادة للخطة","","pri"),"wide")+(f?card("خطة "+e(nameOf(f)),goals(f,false),"","wide"):""); };
+
+PAGES.shop=()=>card("🛍️ المتجر",`<p>رصيدك <b class="big">${wallet()}</b> نقطة</p><p class="mute">النقاط من المهام والمذاكرة والصلاة والمراجعة، و+20 لكل يوم تكمّل فيه حصة مادة من الخطة.</p>`+Object.entries(SHOP).map(([t,[title,items,def]])=>`<h3>${title}</h3>`+Object.entries(items).map(([k,[n,price,a,b]])=>{ const owned=!price||data[me]?.["buy-"+t+k], on=(P().wear?.[t]||def)===k;
+  return `<div class="item">${b?`<span class="sw" style="background:linear-gradient(135deg,${a} 50%,${b} 50%)"></span>`:`<span>${a||"▫️"}</span>`}<span class="grow">${n}<p class="mute">${price?price+" نقطة":"مجاني"}</p></span>${on?"<b>مستخدم ✓</b>":btn(owned?"wear":"buy",owned?"استخدم":"اشتري",t+"|"+k,owned?"":"pri")}</div>`; }).join("")).join(""),"","wide");
+
+Object.assign(ACT,{
+  go2:v=>location.hash=v,
+  cNew:v=>{ const f=friend(), old=game(), at_=Math.max(Date.now(),(old?.at||0)+1); if(f) chessSet({gid:uid(),w:v==="w"?me:f,at:at_},{m:{}}); sel=-1; },
+  cTap:v=>{ const g=game(), i=+v; if(!g||g.over||g.s.w!==g.white) return;
+    const ms=legal(g.s).filter(m=>m.f===sel&&m.t===i);
+    if(!ms.length){ sel=mine(g.s.b[i],g.s.w)&&i!==sel?i:-1; return render(); }
+    if(ms[0].q){ $("dlg").innerHTML=`<h2>رقّي العسكري لإيه؟</h2><div class="row">${ms.map(m=>btn("cMove",{q:"وزير",r:"طابية",b:"فيل",n:"حصان"}[m.q],g.gid+"|"+g.n+"|"+uci(m),"pri")).join("")}</div>`; return $("dlg").showModal(); }
+    ACT.cMove(g.gid+"|"+g.n+"|"+uci(ms[0])); },
+  cMove:v=>{ const [gid,n,m]=v.split("|"), g=game(); $("dlg").close(); sel=-1; if(g&&g.gid===gid&&g.n===+n) chessSet(g,{m:{[n]:m}}); render(); },
+  cResign:(v,b)=>{ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="متأكد؟"; return; } const g=game(); if(g) chessSet(g,{resign:me}); },
+  gNew:()=>{ ask("مادة في الخطة",[["t","هتخلص إيه؟ (مثلاً: منهج الفيزياء)"],["subj","المادة","select",subjOpts()],["got","الكمية","number"],["unit","الوحدة","select",["درس","صفحة","سؤال","فصل","ساعة"].map(x=>[x,x])],["start","تبدأ يوم","date",today()],["due","تخلص يوم","date",add(today(),30)]],o=>{
+      const days=[...$("dlg").querySelectorAll("[name=wd]:checked")].map(x=>+x.value), total=Math.round(+o.got);
+      if(!(total>0)||!o.start||!o.due||o.due<o.start||!span(o.start,o.due,days)) return toast("راجع الكمية والتواريخ والأيام");
+      itemSet("goal-"+uid(),{k:"goal",t:o.t.trim(),subj:o.subj,unit:o.unit,total,start:o.start,due:o.due,days}); });
+    $("dlg").querySelector("form>.row").insertAdjacentHTML("beforebegin",`<fieldset class="row"><legend>أيام المذاكرة</legend>${DN.map((d,i)=>`<label><input type="checkbox" name="wd" value="${i}" checked style="width:auto"> ${d}</label>`).join("")}</fieldset>`); },
+  gLog:id=>ask("خلصت كام النهارده؟",[["got","العدد (بالسالب للتصحيح)","text",""]],o=>{ const g=list("goal").find(x=>x.id===id), n=Math.round(+o.got); if(!g||!n) return toast("اكتب رقم صحيح");
+      const c=calc(g,me), now=Math.max(0,c.now+Math.min(n,g.total-c.done)), met=c.need>0&&now>=c.need;
+      itemSet(id,{log:{[today()]:now},hit:{[today()]:met?1:0}}); if(met&&!g.hit?.[today()]){ party(); toast("خلصت حصة النهارده! +20 نقطة"); } }),
+  buy:v=>{ const [t,k]=v.split("|"), price=SHOP[t][1][k][1]; if(data[me]?.["buy-"+t+k]) return; if(wallet()<price) return toast("نقاطك مش كفاية لسه"); itemSet("buy-"+t+k,{k:"buy",price}); mySet({wear:{[t]:k}}); },
+  wear:v=>{ const [t,k]=v.split("|"); mySet({wear:{[t]:k}}); }
+});
+
+/* ── شريط الحضور ── */
+const bar=document.createElement("div"); bar.id="presence"; $("view").before(bar);
+const ago=t=>{ const d=dayIn(tzOf(me),t), when=d===today()?"النهارده":d===add(today(),-1)?"امبارح":fmtDay(d); return when+" "+clockIn(tzOf(me),t); };
+let barHtml="";
+function drawBar(){ if(!me) return; document.documentElement.dataset.bg=P().wear?.bg||""; bar.hidden=route()!=="home"; if(bar.hidden) return;
+  const f=friend(), p=f?P(f):{}, on=!p.away&&p.online>Date.now()-90000;
+  const h=`<div class="who ${on?"on":""}"><span class="face ${P(f).wear?.fr||""}">${f?e(av(f)):"👤"}</span><div class="grow"><b>${f?e(nameOf(f))+" "+worn("e",f)[2]:"صاحبك لسه ما دخلش"}</b><small>${f?worn("ti",f)[2]+" "+(petOf(f)?.face||"")+" ":""}${!f?"":on?"متصل دلوقتي":p.online?"آخر ظهور "+ago(p.online):"لسه ما ظهرش"}</small></div></div>
+  <a class="coins" href="#shop"><b>🪙 ${wallet()}</b><small>رصيدك</small></a>
+  <div class="acts">${btn("go2","🔥 المهمات","missions")}${f?btn("poke","👋 نكزة")+`<span>🤝 ${duo()} يوم سوا</span>`:""}${data[me]?.["chest-"+today()]?"<span>🎁 فتحت صندوق النهارده</span>":btn("chest","🎁 افتح صندوق اليوم","","pri")}</div>`;
+  if(h!==barHtml) bar.innerHTML=barHtml=h; }
+/* أيام ذاكرتوا فيها انتوا الاتنين ورا بعض */
+function duo(){ const f=friend(); if(!f) return 0; const both=d=>studied(d,me)>=20&&studied(d,f)>=20; let d=today(), n=0; if(!both(d)) d=add(d,-1); while(n<999&&both(d)){ n++; d=add(d,-1); } return n; }
+Object.assign(ACT,{
+  poke:()=>{ if(Date.now()-(ACT.last||0)<30000) return toast("استنى شوية قبل النكزة التانية"); ACT.last=Date.now(); if(send("👋 نكزة! يلا نذاكر")) toast("النكزة وصلت الشات"); },
+  chest:()=>{ const id="chest-"+today(); if(!can()||data[me]?.[id]) return; if(studied(today())<20) return toast("ذاكر 20 دقيقة الأول والصندوق يفتح 🔒"); const pts=10+Math.floor(Math.random()*41); itemSet(id,{k:"chest",pts}); party(); toast("مبروك! كسبت "+pts+" نقطة"); }
+});
+const beat=()=>{ if(me&&ready) mySet({online:Date.now(),away:document.hidden}); };
+setInterval(()=>{ if(!document.hidden) beat(); },30000); setTimeout(beat,3000);
+document.addEventListener("visibilitychange",beat); addEventListener("pagehide",()=>{ if(me&&ready) mySet({online:Date.now(),away:true}); });
+setInterval(drawBar,1000); addEventListener("hashchange",()=>{ sel=-1; drawBar(); });
+
+/* ───── المهمات · الحيوان الأليف · المعزّزات · الهدايا · مكافآتي ───── */
+const AVS={none:["صورتك العادية",0,""],ninja:["نينجا",200,"🥷"],astro:["رائد فضاء",350,"🧑‍🚀"],falcon:["صقر",300,"🦅"],tiger:["نمر",400,"🐯"],wizard:["ساحر",600,"🧙"],dragon:["تنين",1200,"🐉"]};
+const TITLESHOP={none:["بدون",0,""],doc:["دكتور المستقبل",300,"🩺 دكتور المستقبل"],eng:["البشمهندس",300,"📐 البشمهندس"],owl:["سهران عالعلم",200,"🦉 سهران عالعلم"],first:["من الأوائل",800,"🥇 من الأوائل"],legend:["أسطورة الجسر",2000,"👑 أسطورة الجسر"]};
+const FX={none:["العادي",0,""],balloon:["بلالين",150,"🎈"],books:["كتب",150,"📚"],money:["دهب",300,"🪙"],flowers:["ورد",200,"🌸"],fire:["نار",250,"🔥"]};
+Object.assign(SHOP,{av:["شخصيتك",AVS,"none"],ti:["لقبك (بيظهر لصاحبك)",TITLESHOP,"none"],fx:["شكل الاحتفال",FX,"none"]});
+const PETS={cat:["قطة",200,"🐈"],camel:["جمل",300,"🐪"],falcon:["صقر",500,"🦅"],lion:["أسد",800,"🦁"],dragon:["تنين",1500,"🐉"]};
+const GIFTS={tea:["كوباية شاي",30,"🍵"],choc:["شيكولاتة",50,"🍫"],rose:["وردة",60,"🌹"],cake:["تورتة نجاح",150,"🎂"],cup:["كاس البطل",300,"🏆"]};
+function petOf(u=me){ const k=P(u).wear?.pet, own=data[u]?.["buy-pet-"+k]; if(!own) return null;
+  const min=Object.keys(data[u]).filter(x=>x.startsWith("day-")&&x.slice(4)>=own.from).reduce((a,x)=>a+studied(x.slice(4),u),0);
+  const [stage,face,next]=min<60?["بيضة","🥚",60]:min<600?["صغير","🐣",600]:min<2400?["كبير",PETS[k][2],2400]:["أسطوري",PETS[k][2]+"👑",0];
+  return {n:PETS[k][0],stage,face,next,min}; }
+const buys=()=>list("buy");
+const boosted=()=>!!data[me]?.["buy-boost-"+today()];
+const boostPts=()=>buys().filter(b=>b.boost).reduce((a,b)=>a+Math.floor(studied(b.boost)/30)*10,0);
+
+function missions(){ const d=today(), doc=dayDoc(d), wk=weekKey(d,me);
+  return [["m30","سخّن: ذاكر 30 دقيقة",studied(d),30,15],["m120","ذاكر ساعتين",studied(d),120,40],["t3","خلّص 3 مهام",doneMap(me)[d]||0,3,30],
+    ["r5","راجع 5 مرات",doc.rev||0,5,25],["p5","صلّي الخمس صلوات",Object.values(doc.p||{}).filter(Boolean).length,5,50],
+    ["q1","خلّص حصة مادة من خطتك",list("goal").filter(g=>g.hit?.[d]).length,1,30]].map(m=>[...m,"mis-"+d+"-"+m[0]])
+    .concat([["w10","تحدي الأسبوع: 10 ساعات",weekMin(me),600,150,"mis-w-"+wk],["duo","تحدي مشترك: انتوا الاتنين ساعة النهارده",friend()?Math.min(studied(d),studied(today(friend()),friend())):0,60,60,"mis-duo-"+d]]); }
+
+PAGES.missions=()=>card("🔥 مهمات النهارده",`<p>رصيدك <b class="big">${wallet()}</b> 🪙</p>`+missions().map(([k,n,v,max,pts,id])=>
+  `<div class="item"><div class="grow">${meter(n,Math.min(v,max)+" من "+max,100*v/max)}</div>${data[me]?.[id]?"<b>✅</b>":v>=max?btn("claim","خد "+pts,k,"pri"):`<span class="mute">+${pts}</span>`}</div>`).join(""),"","wide");
+
+const baseShop=PAGES.shop;
+PAGES.shop=()=>{ const pet=petOf(), row=(icon,n,sub,action)=>`<div class="item"><span class="big">${icon}</span><span class="grow">${n}<p class="mute">${sub}</p></span>${action}</div>`;
+  return card("⚡ معزّزات",row("✖️2","مضاعف نقاط المذاكرة","150 نقطة · نقاط وقت مذاكرتك النهارده كله تتحسب مرتين",boosted()?"<b>شغال ✓</b>":btn("boost","فعّل","","pri"))
+      +row("🎲","صندوق المفاجآت","100 نقطة · جواه من 20 لـ 300",btn("mystery","افتح","","pri")),"","wide")
+  +card("🐾 رفيق المذاكرة",(pet?`<p class="big">${pet.face} ${pet.n} · ${pet.stage}</p>`+(pet.next?meter("ذاكر عشان يكبر",pet.min+" من "+pet.next+" دقيقة",100*pet.min/pet.next):"<p>وصل لأعلى مستوى</p>"):"<p class='mute'>اشتري رفيق، وهيكبر كل ما تذاكر.</p>")
+      +Object.entries(PETS).map(([k,[n,pr,i]])=>row(i,n,pr+" نقطة",P().wear?.pet===k?"<b>معاك ✓</b>":btn("pet",data[me]?.["buy-pet-"+k]?"استخدم":"اشتري",k))).join(""),"","wide")
+  +card("🎁 ابعت هدية لصاحبك",Object.entries(GIFTS).map(([k,[n,pr,i]])=>row(i,n,pr+" نقطة",btn("present","ابعت",k))).join(""),"","wide")
+  +card("🎮 مكافآتي من الحياة",`<p class="mute">اكتب مكافأة لنفسك وسعرها، وماتاخدهاش غير لما تجمع نقاطها.</p>`+list("reward").map(r=>row("🎁",e(r.t),r.price+" نقطة · أخدتها "+buys().filter(b=>b.r===r.id).length+" مرة",btn("redeem","خدها",r.id,"pri")+btn("del","🗑",r.id,"ghost"))).join(""),btn("newReward","+ مكافأة"),"wide")
+  +baseShop(); };
+
+/* كل شراء بيتسجل لوحده، ومحتاج دوستين */
+function pay(b,price,extra={},id="buy-"+uid()){ if(!can()) return false; if(wallet()<price){ toast("نقاطك مش كفاية، خلّص مهمة وارجع"); return false; }
+  if(b&&!b.dataset.sure){ b.dataset.sure=1; b.textContent="متأكد؟"; return false; }
+  itemSet(id,{k:"buy",price,...extra}); return true; }
+Object.assign(ACT,{
+  claim:k=>{ const m=missions().find(x=>x[0]===k); if(!m||!can()||m[2]<m[3]||data[me]?.[m[5]]) return; itemSet(m[5],{k:"chest",pts:m[4]}); party(); toast("+"+m[4]+" نقطة"); },
+  boost:(v,b)=>{ if(!boosted()) pay(b,150,{boost:today()},"buy-boost-"+today()); },
+  mystery:(v,b)=>{ if(!pay(b,100)) return; const r=Math.random(), pts=r<.05?300:r<.3?150:r<.65?80:20; itemSet("box-"+uid(),{k:"chest",pts}); party(); toast("🎲 طلعلك "+pts+" نقطة"); },
+  pet:(k,b)=>{ if(data[me]?.["buy-pet-"+k]||pay(b,PETS[k][1],{from:today()},"buy-pet-"+k)) mySet({wear:{pet:k}}); },
+  present:(k,b)=>{ const [n,pr,i]=GIFTS[k]; if(!friend()) return toast("صاحبك لسه ما دخلش"); if(pay(b,pr)){ send(i+" هدية ليك: "+n); toast("الهدية وصلت الشات"); } },
+  newReward:()=>ask("مكافأة جديدة",[["t","المكافأة (مثلاً: ساعة لعب)"],["got","سعرها بالنقاط","number","200"]],o=>{ const price=Math.round(+o.got); if(price>0) itemSet("rw-"+uid(),{k:"reward",t:o.t.trim(),price}); }),
+  redeem:(id,b)=>{ const r=list("reward").find(x=>x.id===id); if(r&&pay(b,r.price,{r:id})){ party(); toast("استمتع بمكافأتك 🎉"); } }
+});
 
 navigator.serviceWorker?.getRegistration().then(r=>{ if(r && r.scope===new URL("./",location.href).href) r.unregister(); }).catch(()=>{});
 document.documentElement.dataset.theme=store("theme")??(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"");
