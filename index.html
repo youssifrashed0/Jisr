@@ -142,17 +142,18 @@ body.zen #petFab{display:none}
   <div id="view" hidden></div>
   <section class="card" id="chatBox" hidden>
     <div class="row between"><h2 id="chatTitle">الشات</h2><span class="mute" id="chatState"></span></div>
-    <div id="msgs" role="log"></div>
+    <div class="row" id="rooms"></div><div id="msgs" role="log"></div>
     <div class="row" id="quick"></div>
     <div class="row" id="replying" hidden><span class="grow mute" id="replyText"></span><button class="ghost" id="replyX">✕</button></div>
-    <form id="chatForm" class="row" style="flex-wrap:nowrap"><button type="button" data-a="photo" aria-label="ابعت صورة">📷</button><button type="button" id="mic" data-a="record" aria-label="رسالة صوتية">🎤</button><input id="chatIn" maxlength="1000" autocomplete="off" placeholder="اكتب رسالة…" aria-label="الرسالة"><button class="pri">إرسال</button></form>
+    <form id="chatForm" class="row" style="flex-wrap:nowrap"><button type="button" data-a="attach" aria-label="ابعت ملف"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11l-9 9a5 5 0 01-7-7l9-9a3.5 3.5 0 015 5l-9 9a2 2 0 01-3-3l8-8"/></svg></button><button type="button" data-a="photo" aria-label="ابعت صورة">📷</button><button type="button" id="mic" data-a="record" aria-label="رسالة صوتية">🎤</button><input id="chatIn" maxlength="1000" autocomplete="off" placeholder="اكتب رسالة…" aria-label="الرسالة"><button class="pri">إرسال</button></form>
   </section>
 </div>
 <nav id="nav" hidden></nav>
 <dialog id="dlg"></dialog>
 <input type="file" id="file" accept="image/*" hidden>
+<input type="file" id="doc" hidden>
 <button type="button" class="pri" id="fab" data-a="newTask" aria-label="مهمة جديدة" hidden>+</button>
-<button type="button" id="petFab" data-a="aiOpen" aria-label="رفيقي الذكي" hidden></button>
+<button type="button" id="petFab" data-a="aiOpen" aria-label="المعلم" hidden></button>
 <dialog id="ai"></dialog>
 <div id="toast" role="status" hidden></div>
 
@@ -194,7 +195,7 @@ const clockIn = (tz,t=Date.now()) => new Intl.DateTimeFormat("ar-EG",{timeZone:t
 const hrs = m => m<60 ? Math.round(m)+" د" : (Math.round(m/6)/10)+" س";
 
 /* ───── التخزين ───── */
-let me=null, myEmail="", users={}, data={}, chat=[], inbox=[], board=[], ready=false, db;
+let me=null, myEmail="", users={}, data={}, chat=[], inbox=[], board=[], notes={}, ready=false, db, room="all", groups={}, rstate={}, last={}, oldOk=false;
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const isObj = v => v && typeof v==="object" && !Array.isArray(v) && !v.__op;
 function merge(a,b){ const o={...a}; for(const k in b){ const v=b[k];
@@ -202,15 +203,17 @@ function merge(a,b){ const o={...a}; for(const k in b){ const v=b[k];
 
 function demoDb(){
   let all={}; try{ all=JSON.parse(localStorage.getItem("jisr-demo"))||{}; }catch{}
-  const load=()=>{ users={}; data={}; chat=[]; inbox=[]; board=[];
+  const load=()=>{ users={}; data={}; chat=[]; inbox=[]; board=[]; notes={};
     for(const [p,v] of Object.entries(all)){ const s=p.split("/");
       if(s[0]==="users"&&s.length===2) users[s[1]]=v; else if(s[0]==="users") (data[s[1]]??={})[s[3]]=v;
-      else if(s[0]==="chat") chat.push({...v,id:s[1]}); else (s[0]==="board"?board:inbox).push({...v,id:s[1]}); }
+      else if(s[0]==="notes") (notes[s[1]]??={})[s[3]]=v;
+      else if(s[0]==="rooms"){ if(s[2]==="msgs"){ if(s[1]===room) chat.push({...v,id:s[3]}); } else if(s[2]==="state"){ if(s[1]===room) rstate[s[3]]=v; } else groups[s[1]]=v; }
+      else if(s[0]==="chat"){ if(room==="old") chat.push({...v,id:s[1]}); } else (s[0]==="board"?board:inbox).push({...v,id:s[1]}); }
     board.sort((a,b)=>a.at-b.at);
     chat.sort((a,b)=>(a.at-b.at)||(a.id<b.id?-1:1)); };
   const keep=()=>{ try{localStorage.setItem("jisr-demo",JSON.stringify(all));}catch{} load(); changed(); };
   return {
-    del:{__op:"del"}, inc:n=>({__op:"inc",n}),
+    now:()=>Date.now(), watch(){ rstate={}; keep(); }, peek(){}, del:{__op:"del"}, inc:n=>({__op:"inc",n}),
     set(p,d){ all[p]=merge(all[p]||{},d); keep(); },
     remove(p){ delete all[p]; keep(); },
     start(){ me="a"; ready=true;
@@ -231,7 +234,7 @@ async function fireDb(){
   const listen=(q,fn)=>subs.push(q.onSnapshot({includeMetadataChanges:true},s=>{fn(s);changed();},fail));
   const rows=q=>q.docs.map(d=>({...d.data(),id:d.id}));
   auth.onAuthStateChanged(u=>{
-    subs.forEach(f=>f()); subs=[]; users={}; data={}; chat=[]; inbox=[]; board=[]; ready=false; me=u?.uid||null; myEmail=u?.email||"";
+    subs.forEach(f=>f()); subs=[]; users={}; data={}; chat=[]; inbox=[]; board=[]; notes={}; ready=false; me=u?.uid||null; myEmail=u?.email||"";
     if(!u){ signedIn(false); return; }
     signedIn(true); status("جاري تحميل بياناتكم…");
     const watched=new Set(); let created=false;
@@ -243,15 +246,29 @@ async function fireDb(){
         ready=true; status(""); }
       else if(users[me]) { ready=true; status(""); }
     });
-    listen(fs.collection("chat").orderBy("at","desc").limit(150),q=>{ chat=rows(q).filter((m,i,a)=>a.findIndex(x=>x.id===m.id)===i).sort((a,b)=>(a.at-b.at)||(a.id<b.id?-1:1)); });
+    room="all"; groups={}; rstate={}; last={}; oldOk=false; peeked.clear(); db.watch();
+    listen(fs.collection("rooms").where("m","array-contains",me),q=>{ q.docs.forEach(d=>groups[d.id]=d.data()); });
     listen(fs.collection("board").orderBy("at"),q=>{ board=rows(q); });
     listen(fs.collection("inbox"),q=>{ inbox=rows(q); });
+    subs.push(fs.collection("notes/"+me+"/items").onSnapshot(q=>{ notes={[me]:Object.fromEntries(q.docs.map(d=>[d.id,d.data()]))}; changed(); },
+      err=>{ console.error(err); toast("ملاحظاتي محتاجة قاعدة Firestore الجديدة."); }));
   });
   $("loginForm").onsubmit=ev=>{ev.preventDefault(); status("جاري الدخول…");
     auth.signInWithEmailAndPassword($("email").value.trim(),$("pass").value).catch(()=>status("الإيميل أو كلمة السر غلط، أو النت فاصل."));};
   $("forgot").onclick=()=>{ const m=$("email").value.trim(); if(!m) return status("اكتب الإيميل الأول.");
     auth.sendPasswordResetEmail(m).then(()=>status("بعتنالك رابط على الإيميل."),()=>status("مقدرناش نبعت الرابط.")); };
-  return { del:FV.delete(), inc:n=>FV.increment(n),
+  let cur=[];
+  const msgs=r=>fs.collection(r==="old"?"chat":"rooms/"+r+"/msgs");
+  const read=d=>{ const x=d.data({serverTimestamps:"estimate"}); return {...x,at:x.at?.toMillis?x.at.toMillis():x.at,id:d.id}; };
+  const soft=err=>console.warn(err.code);
+  return { del:FV.delete(), inc:n=>FV.increment(n), now:()=>FV.serverTimestamp(),
+    watch(){ cur.forEach(f=>f()); chat=[]; rstate={}; const r=room;
+      cur=[msgs(r).orderBy("at","desc").limit(150).onSnapshot({includeMetadataChanges:true},q=>{ chat=q.docs.map(read).reverse(); changed(); },err=>{ soft(err); toast("مقدرناش نفتح المحادثة، راجع القواعد."); }),
+        fs.collection("rooms/"+r+"/state").onSnapshot(q=>{ rstate=Object.fromEntries(q.docs.map(d=>[d.id,d.data()])); changed(); },soft)];
+      subs.push(...cur); },
+    peek(r){ let first=true; subs.push(msgs(r).orderBy("at","desc").limit(1).onSnapshot(q=>{ if(r==="old") oldOk=true; const m=q.docs[0]&&read(q.docs[0]);
+      if(m){ last[r]=m; if(!first&&m.u!==me&&(r!==room||route()!=="chat"||document.hidden)){ const t=nameOf(m.u)+": "+m.t; toast(t); if(document.hidden&&window.Notification?.permission==="granted") try{ new Notification("جِسر",{body:t}); }catch{} } }
+      first=false; changed(); },soft)); },
     set(p,d){ fs.doc(p).set(d,{merge:true}).catch(fail); },
     remove(p){ fs.doc(p).delete().catch(fail); },
     out:()=>auth.signOut(), start(){} };
@@ -263,7 +280,7 @@ const status=t=>{ $("status").textContent=t; $("status").hidden=!t; };
 
 /* ───── قراءة البيانات ───── */
 const P = (u=me) => users[u] || {};
-const friend = () => Object.keys(users).find(u=>u!==me);
+const friend = () => { const o=Object.keys(users).filter(u=>u!==me).sort(), p=store("pal"); return o.includes(p)?p:o[0]; };
 const nameOf = u => P(u).name || "صاحبك";
 const city = u => CITIES[P(u).city] || CITIES[friend()===u?"الشارقة":"القاهرة"];
 const tzOf = u => city(u)[2]==="AE" ? "Asia/Dubai" : "Africa/Cairo";
@@ -397,13 +414,13 @@ const ANIM={eg:'<path d="M-9 -9v9M-4 -9v9M6 -9v9M11 -9v9" stroke="#8a5a22" strok
 function riderAt(u,x,y,dir,slope){ const cc=u?city(u)[2]:(dir>0?"EG":"AE"), custom=u&&(AVS[P(u).wear?.av]?.[2]||P(u).avatar), ang=Math.atan(slope)*180/Math.PI;
   const body=custom?`<circle cx="0" cy="-17" r="15" fill="#fffffff0" stroke="#0003"/><text y="-9" text-anchor="middle" font-size="22">${e(custom)}</text><path d="M17 -17l9 -4v8z" fill="#ffd45c"/>`:ANIM[cc==="AE"?"ae":"eg"];
   return `<g transform="translate(${x} ${y}) rotate(${ang}) scale(${dir*.9} .9)"><g class="rider">${body}</g></g>`; }
-function scene(){
+function scene(A=me,B=friend()??null){
   const t=prayerTimes(me), now=Date.now(), M=6e4;
   const night=now<t[0]||now>t[3]+25*M, dawn=!night&&(now<t.sunrise+40*M||now>t[3]-60*M);
   const [s1,s2]=night?["#0b0e2e","#3b2a78"]:dawn?["#3d2a75","#e8786a"]:["#2563c9","#63b4e8"];
   const q=Math.max(0,Math.min(1,(now-t.sunrise)/(t[3]-t.sunrise))), sx=night?300:540-480*q, sy=night?32:72-52*Math.sin(Math.PI*q);
   const cloud=(x,y,o)=>`<g class="cloud" fill="#fff" opacity="${o}"><ellipse cx="${x}" cy="${y}" rx="34" ry="9"/><ellipse cx="${x+12}" cy="${y-6}" rx="18" ry="10"/></g>`;
-  const meEG=city(me)[2]==="EG", fr_=friend(), egU=meEG?me:fr_, aeU=meEG?fr_:me, sS=x=>-340*(1-2*((x-60)/480))/480, st=bridgeState(), x1=80+440*st.eg/BRIDGE_KM, x2=520-440*st.ae/BRIDGE_KM, y=x=>150-340*((x-60)/480)*(1-(x-60)/480);
+  const [egU,aeU]=A&&city(A)[2]==="AE"?[B,A]:[A,B], sS=x=>-340*(1-2*((x-60)/480))/480, km=u=>u?totalMin(u)*KM_PER_MIN:0, fit=Math.min(1,BRIDGE_KM/(km(egU)+km(aeU)||1)), st={eg:km(egU)*fit,ae:km(aeU)*fit}, x1=80+440*st.eg/BRIDGE_KM, x2=520-440*st.ae/BRIDGE_KM, y=x=>150-340*((x-60)/480)*(1-(x-60)/480);
   const stars=night?Array.from({length:40},(_,i)=>`<circle cx="${(i*97)%600}" cy="${(i*53)%90}" r="${i%5?1:1.8}" class="star" style="animation-delay:${i%7*.4}s" fill="#fff" opacity="${.35+(i%4)*.18}"/>`).join(""):"";
   return {s1,s2,svg:`<svg viewBox="0 0 600 190" aria-label="جسر بين مصر والإمارات">${stars}
   <circle cx="${sx}" cy="${sy}" r="18" fill="${night?"#f4f1d8":"#ffd45c"}"/>${night?`<circle cx="${sx+9}" cy="${sy-5}" r="16" fill="${s1}"/>`:cloud(130,40,.55)+cloud(400,58,.4)}
@@ -411,7 +428,7 @@ function scene(){
   <g fill="#c7cdf5"><path d="M548 165V92L553 74V52L556 22L559 52V74L564 92V165Z"/><path d="M510 165V118H526V165ZM572 165V104H590V165Z" opacity=".65"/></g>
   <path d="M60 150Q300 -20 540 150" fill="none" stroke="#1b1f4a" stroke-width="9" stroke-linecap="round"/><path d="M60 150Q300 -20 540 150" fill="none" stroke="#ffd45c" stroke-width="1.6" stroke-dasharray="7 6"/><path d="M60 144Q300 -27 540 144" fill="none" stroke="#ffffff99" stroke-width="1.5"/><path d="M60 156H540" stroke="#ffffff44" stroke-width="2"/>
   ${[120,180,240,300,360,420,480].map(x=>`<path d="M${x} ${y(x)}V150" stroke="#ffffff66" stroke-width="2"/>`).join("")}
-  ${riderAt(egU,x1,y(x1)-5,1,sS(x1))}${riderAt(aeU,x2,y(x2)-5,-1,sS(x2))}
+  ${egU?riderAt(egU,x1,y(x1)-5,1,sS(x1)):""}${aeU?riderAt(aeU,x2,y(x2)-5,-1,sS(x2)):""}
   <path class="wave" d="M-60 165Q15 155 90 165T240 165T390 165T540 165T690 165V190H-60Z" fill="#2b56b0" opacity=".6"/><path d="M0 165Q75 155 150 165T300 165T450 165T600 165V190H0Z" fill="#1d3f8f"/><path d="M0 178Q75 170 150 178T300 178T450 178T600 178V190H0Z" fill="#161a45"/></svg>`};
 }
 function heat(u){ const end=today(u), days=Array.from({length:26*7},(_,i)=>add(end,i-26*7+1)), dm=doneMap(u);
@@ -428,7 +445,7 @@ home(){
   const due=list("lesson").filter(l=>l.next&&l.next<=today()), cards=list("card").filter(c=>!c.next||c.next<=today()), mail=inbox.filter(m=>m.to===me&&m.ans===undefined);
   const clock=u=>`<div><span class="av">${av(u)}</span><div>${e(u===me?"إنت":nameOf(u))} · ${e(P(u).city||"")}</div><b data-clock="${tzOf(u)}">${clockIn(tzOf(u))}</b><span class="mute">${(n=>`${n.icon} ${n.name} ${clockIn(tzOf(u),n.at)}`)(nextPrayer(u))}</span><br><span class="mute">${e(P(u).status||"")}</span></div>`;
   const sc=scene(), slots=list("slot").filter(x=>x.day==weekday(today())).sort((a,b)=>a.time.localeCompare(b.time));
-  return `<section class="card hero"><div class="scene" style="--sky1:${sc.s1};--sky2:${sc.s2}"><div class="row between"><div><h1>أهلًا يا ${e(P().name)} 👋</h1><p class="mute">${fmtDay(today())}</p></div><span class="pill">${s.title} · مستوى ${s.level}</span></div>${sc.svg}</div>
+  return `<section class="card hero"><div class="scene" style="--sky1:${sc.s1};--sky2:${sc.s2}"><div class="row between"><div><h1>أهلًا يا ${e(P().name)} 👋</h1><p class="mute">${fmtDay(today())}</p></div><span class="pill">${s.title} · مستوى ${s.level}</span></div>${twoBridges()}</div>
     ${(()=>{ const n=nextPrayer(me); return `<div class="next"><div>${n.icon} <b>${n.name}</b><p class="mute">${clockIn(tzOf(me),n.at)} بتوقيت ${e(P().city||"القاهرة")}</p></div><b class="count" data-count="${n.at}">${leftText(n.at-Date.now())}</b></div>`; })()}
     <div class="clocks">${clock(me)}${f?clock(f):"<div>صاحبك لسه ما دخلش</div>"}</div></section>`
   +(slots.length?card("🗓️ جدولك النهارده",slots.map(x=>`<div class="item"><b>${e(x.time)}</b><span class="grow">${e(subj(x.subj).i+" "+(x.t||subj(x.subj).n))}</span></div>`).join(""),"<a href='#schedule'>الجدول كله</a>"):"")
@@ -482,7 +499,7 @@ plan(){ const left=list("lesson").filter(l=>!l.lv), tasks=list("task").filter(x=
   return card("🧭 المخطط الذكي",`<p>عندك <b>${left.length}</b> درس لسه ما ذاكرتهوش. المخطط بيوزّعهم على الأيام لحد ما قبل الامتحان بأسبوعين، ويحطهم في مهامك.</p><p class="mute">تاريخ النهاية: ${fmtDay(end)} (تغيّره من الإعدادات). ضيف دروسك الأول من «موادي».</p><div class="row">${btn("makePlan","وزّعلي الدروس","","pri")}${tasks.length?btn("clearPlan","امسح الخطة"):""}</div>`,"","wide")
   +card("الخطة الجاية",tasks.slice(0,20).map(x=>taskRow(x)).join("")||empty("مفيش خطة لسه."),"","wide"); },
 year(){ const f=friend(); return card("📅 آخر ٦ شهور",heat(me)+`<p class="mute">كل مربع يوم، وكل ما يغمق يبقى اشتغلت أكتر.</p>`,"","wide")+(f?card("📅 "+e(nameOf(f)),heat(f),"","wide"):""); },
-more(){ return `<div class="tiles">${[["board","🎨","السبورة"],["plan","🧭","المخطط الذكي"],["goals","🎯","خطتي"],["missions","🔥","المهمات"],["chess","♟️","الشطرنج"],["shop","🛍️","المتجر"],["schedule","🗓️","جدول الأسبوع"],["year","📅","خريطة السنة"],["subjects","📚","موادي ودروسي"],["exams","📝","امتحاناتي"],["grades","📈","درجاتي"],["cards","🃏","بطاقات المراجعة"],["worship","🕌","الصلاة والعادات"],["bridge","🌉","الجسر"],["badges","🏅","الأوسمة والألقاب"],["settings","⚙️","الإعدادات"]].map(([h,i,n])=>`<a href="#${h}"><i>${i}</i>${n}</a>`).join("")}</div>`; },
+more(){ return `<div class="tiles">${[["board","🎨","السبورة"],["plan","🧭","خطة إنهاء المنهج"],["notes","📝","ملاحظاتي"],["calendar","📅","التقويم"],["missions","🔥","المهمات"],["chess","♟️","الشطرنج"],["shop","🛍️","المتجر"],["schedule","🗓️","جدول الأسبوع"],["year","📅","خريطة السنة"],["subjects","📚","موادي ودروسي"],["exams","📝","امتحاناتي"],["grades","📈","درجاتي"],["cards","🃏","بطاقات المراجعة"],["worship","🕌","الصلاة والعادات"],["bridge","🌉","الجسر"],["badges","🏅","الأوسمة والألقاب"],["settings","⚙️","الإعدادات"]].map(([h,i,n])=>`<a href="#${h}"><i>${i}</i>${n}</a>`).join("")}</div>`; },
 subjects(){
   return subs().map(s=>{ const l=list("lesson").filter(x=>x.subj===s.id).sort((a,b)=>a.at-b.at), week=lastDays(7).reduce((a,d)=>a+(dayDoc(d).study?.[s.id]||0),0);
     return card(e(s.i+" "+s.n),meter("التقدم",l.filter(x=>x.lv>0).length+" من "+l.length,l.length?100*l.filter(x=>x.lv>0).length/l.length:0,s.c)+`<p class="mute">ذاكرتها الأسبوع ده ${hrs(week)}</p>`
@@ -540,39 +557,50 @@ settings(){ const p=P();
 /* ───── الرسم ───── */
 function render(force){
   if(!me) return;
+  if(ready&&users[me]&&!P().cur&&!store("onb-"+me)){ store("onb-"+me,"1"); location.hash="settings"; }
   const r=PAGES[route()]||route()==="chat"?route():"home", isChat=r==="chat";
   $("view").hidden=isChat; $("chatBox").hidden=!isChat;
-  const v=$("view"), keep=!force&&((r==="settings"&&$("setForm"))||(r==="board"&&$("pad")));
+  const v=$("view"), keep=!force&&((r==="settings"&&$("setForm"))||(r==="board"&&$("pad"))||(r==="notes"&&document.activeElement?.id==="nQ"));
   document.documentElement.dataset.accent=P().accent||"";
-  if(!isChat && !keep){ const html=PAGES[r](); if(force||html!==lastHtml){ lastHtml=html; v.classList.toggle("still",!force); v.innerHTML=html; if(r==="focus") paint(); tick(); } }
+  if(!isChat && !keep){ const html=PAGES[r]().replace(/🪙/g,city(me)[2]==="AE"?"درهم جِسر":"جنيه جِسر"); if(force||html!==lastHtml){ lastHtml=html; v.classList.toggle("still",!force); v.innerHTML=html; if(r==="focus") paint(); tick(); } }
   $("fab").hidden=isChat||r==="board"||r==="settings"; if(r!=="focus") zen(false);
   { const pf=$("petFab"), pp=petOf(); pf.hidden=!ready||isChat||document.body.classList.contains("zen"); pf.textContent=pp?pp.face:"🐣"; }
   if(r==="board") drawBoard();
-  const unread=chat.filter(m=>m.u!==me&&m.at>(P().seen||0)).length, mail=inbox.filter(m=>m.to===me&&m.ans===undefined).length;
-  const navHtml=[["home","M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10","الرئيسية",mail],["tasks","M9 11l3 3 8-9M20 13v7H4V4h11","مهامي"],["focus","M12 8v5l3 2M9 2h6M12 21a8 8 0 100-16 8 8 0 000 16","ركّز"],["friend","M9 11a4 4 0 100-8 4 4 0 000 8M2 21c0-8 14-8 14 0M16 4a4 4 0 010 7M18 15c3 1 4 3 4 6","صاحبي"],["chat","M21 12a8 8 0 01-12 7l-5 2 1.500-5A8 8 0 1121 12z","الشات",unread],["more","M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z","المزيد"]]
+  const unread=roomList().filter(([r])=>isNew(r)).length, mail=inbox.filter(m=>m.to===me&&m.ans===undefined).length;
+  const navHtml=[["home","M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10","الرئيسية",mail],["tasks","M9 11l3 3 8-9M20 13v7H4V4h11","مهامي"],["focus","M12 8v5l3 2M9 2h6M12 21a8 8 0 100-16 8 8 0 000 16","ركّز"],["friends","M9 11a4 4 0 100-8 4 4 0 000 8M2 21c0-8 14-8 14 0M16 4a4 4 0 010 7M18 15c3 1 4 3 4 6","أصدقائي"],["chat","M21 12a8 8 0 01-12 7l-5 2 1.500-5A8 8 0 1121 12z","الشات",unread],["more","M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z","المزيد"]]
     .map(([k,i,n,c])=>`<a href="#${k}" ${k===r?'aria-current="page"':""}><svg viewBox="0 0 24 24"><path d="${i}"/></svg>${n}${c?`<b>${c}</b>`:""}</a>`).join(""); if(navHtml!==lastNav){ lastNav=navHtml; $("nav").innerHTML=navHtml; }
   drawChat();
 }
 let chatSig="", replyTo=null, lastHtml="", lastNav="";
+const peeked=new Set();
+const dm=u=>[me,u].sort().join("_");
+const mPath=(id,r=room)=>(r==="old"?"chat/":"rooms/"+r+"/msgs/")+id;
+const roomList=()=>[["all","المجموعة"],...Object.keys(users).filter(u=>u!==me).map(u=>[dm(u),nameOf(u)]),...Object.entries(groups).map(([id,g])=>[id,g.name]),...(oldOk?[["old","الشات القديم"]]:[])];
+const isNew=r=>last[r]&&last[r].u!==me&&last[r].at>+(store("seen-"+r)||0);
 function drawChat(){
-  const f=friend(), open=route()==="chat"&&!document.hidden;
-  $("chatTitle").textContent=f?"💬 "+nameOf(f):"💬 الشات";
-  $("chatState").textContent=f?(P(f).typing>Date.now()-4000?"بيكتب…":P(f).online>Date.now()-9e4?"🟢 متصل":""):"";
-  const last=chat.filter(m=>m.u!==me).at(-1);
-  if(open&&last&&ready&&last.at>(P().seen||0)) mySet({seen:last.at});
-  const seen=f?P(f).seen||0:0, sig=me+chat.map(m=>m.id+Object.values(m.r||{}).join("")).join()+seen+route();
+  const open=route()==="chat"&&!document.hidden;
+  if(ready) ["all","old",...roomList().map(x=>x[0])].forEach(r=>{ if(!peeked.has(r)){ peeked.add(r); db.peek(r); } });
+  const newest=chat.at(-1);
+  if(open&&ready&&newest&&newest.at>+(store("seen-"+room)||0)){ store("seen-"+room,String(newest.at)); db.set("rooms/"+room+"/state/"+me,{seen:newest.at}); }
+  const list_=roomList();
+  const tabs=list_.map(([id,n])=>btn("room",e(n)+(id!==room&&isNew(id)?" 🔴":""),id,id===room?"pri":"ghost")).join("")+btn("newGroup","+ مجموعة","","ghost");
+  if($("rooms").dataset.h!==tabs){ $("rooms").dataset.h=tabs; $("rooms").innerHTML=tabs; }
+  $("chatTitle").textContent=list_.find(x=>x[0]===room)?.[1]||"الشات";
+  const others=Object.entries(rstate).filter(([u])=>u!==me);
+  $("chatState").textContent=others.filter(([,x])=>x.typing>Date.now()-4000).map(([u])=>nameOf(u)+" بيكتب…").join("، ");
+  const sig=me+room+chat.map(m=>m.id+Object.values(m.r||{}).join("")).join()+others.map(([,x])=>x.seen).join();
   if(sig===chatSig) return; chatSig=sig;
   let day="", out="";
   for(const m of chat){ const d=dayIn(tzOf(me),m.at); if(d!==day){ day=d; out+=`<span class="pill day">${fmtDay(d)}</span>`; }
-    const q=m.re&&chat.find(x=>x.id===m.re), reacts=Object.values(m.r||{}).join("");
-    const body=String(m.img||"").startsWith("data:image/")?`<img src="${e(m.img)}" alt="صورة">`:String(m.audio||"").startsWith("data:audio/")?`<audio controls src="${e(m.audio)}"></audio>`:e(m.t);
-    out+=`<div role="button" tabindex="0" class="msg ${m.u===me?"me":""}" data-a="msg" data-v="${e(m.id)}">${q?`<q>${e(q.t.slice(0,60))}</q>`:""}${body}<small>${clockIn(tzOf(me),m.at)}${m.u===me?(seen>=m.at?" ✓✓":" ✓"):""} ${e(reacts)}</small></div>`; }
-  const box=$("msgs"), near=box.scrollHeight-box.scrollTop-box.clientHeight<120||!box.dataset.init, mineLast=chat.at(-1)?.u===me; box.dataset.init=1;
+    const q=m.re&&chat.find(x=>x.id===m.re), reacts=Object.values(m.r||{}).join(""), seenBy=others.filter(([,x])=>x.seen>=m.at).length;
+    const body=String(m.img||"").startsWith("data:image/")?`<img src="${e(m.img)}" alt="صورة">`:String(m.audio||"").startsWith("data:audio/")?`<audio controls src="${e(m.audio)}"></audio>`:String(m.file||"").startsWith("data:")?`<a href="${e(m.file)}" download="${e(m.fname)}">${e(m.t)}</a>`:e(m.t);
+    out+=`<div role="button" tabindex="0" class="msg ${m.u===me?"me":""}" data-a="msg" data-v="${e(m.id)}">${m.u!==me?`<b>${e(nameOf(m.u))}</b><br>`:""}${q?`<q>${e(q.t.slice(0,60))}</q>`:""}${body}<small>${clockIn(tzOf(me),m.at)}${m.u===me?(seenBy?" ✓✓ "+(seenBy>1?seenBy:""):" ✓"):""} ${e(reacts)}</small></div>`; }
+  const box=$("msgs"), near=box.scrollHeight-box.scrollTop-box.clientHeight<120||box.dataset.init!==room, mineLast=chat.at(-1)?.u===me; box.dataset.init=room;
   box.innerHTML=out||empty("ابدأ الكلام 👋"); if(near||mineLast) box.scrollTop=box.scrollHeight;
 }
-function send(t,extra){ if(!t||!can()) return false; db.set("chat/"+uid(),{u:me,t,...extra,at:Math.max(Date.now(),(chat.at(-1)?.at||0)+1),...(replyTo?{re:replyTo}:{})}); replyTo=null; $("replying").hidden=true; return true; }
+function send(t,extra,r=room){ if(!t||!can()) return false; db.set(mPath(uid(),r),{u:me,t,...extra,at:r==="old"?Date.now():db.now(),...(replyTo&&r===room?{re:replyTo}:{})}); replyTo=null; $("replying").hidden=true; return true; }
 $("chatForm").onsubmit=ev=>{ ev.preventDefault(); if(send($("chatIn").value.trim())) $("chatIn").value=""; };
-let typed=0; $("chatIn").oninput=()=>{ if(ready&&Date.now()-typed>3000){ typed=Date.now(); mySet({typing:typed}); } };
+let typed=0; $("chatIn").oninput=()=>{ if(ready&&Date.now()-typed>3000){ typed=Date.now(); db.set("rooms/"+room+"/state/"+me,{typing:typed}); } };
 $("quick").innerHTML=["👍","😂","❤️","🔥","يلا نذاكر 📚","حان وقت الصلاة 🕌"].map(x=>btn("quick",x,x)).join("");
 $("replyX").onclick=()=>{replyTo=null;$("replying").hidden=true;};
 
@@ -616,7 +644,7 @@ function alerts(){
   if(data[me]){ const st=stats(me), go=(id,n,ok,msg)=>{ if(ok&&!data[me]["ach-"+id]&&!awarded.has(id)){ awarded.add(id); itemSet("ach-"+id,{k:"ach",at:Date.now(),n}); toast(msg+n); party(); } };
     BADGES.forEach((b,k)=>go("b"+k,b[1],b[3](st),"🏅 وسام جديد: ")); ACH_T.forEach(t=>go("t-"+t[0],t[2],t[4](st)>=1,"🏷️ لقب جديد: ")); }
   inbox.filter(m=>m.type==="giftpts"&&m.to===me&&!data[me]?.["gp-"+m.id]&&m.pts>0).forEach(m=>{ itemSet("gp-"+m.id,{k:"chest",pts:m.pts,gift:m.name,from:m.from,at:m.at}); toast("🎁 "+nameOf(m.from)+" بعتلك "+m.name+" (+"+m.pts+" نقطة)"); party?.(); });
-  const ids=[...chat.filter(m=>m.u!==me).map(m=>[m.id,"💬 "+m.t]),...inbox.filter(m=>m.to===me&&m.ans===undefined&&m.type!=="giftpts").map(m=>[m.id,"📬 وصلك "+(m.type==="gift"?"مهمة":m.type==="mc"?"تحدي":"سؤال")])];
+  const ids=[...inbox.filter(m=>m.to===me&&m.ans===undefined&&m.type!=="giftpts").map(m=>[m.id,"📬 وصلك "+(m.type==="gift"?"مهمة":m.type==="mc"?"تحدي":"سؤال")])];
   if(known) for(const [id,t] of ids) if(!known.has(id) && (document.hidden||route()!=="chat")){ toast(t); if(document.hidden&&self.Notification?.permission==="granted") try{ new Notification("جِسر",{body:t}); }catch{} }
   known=new Set([...(known||[]),...ids.map(x=>x[0])]);
 }
@@ -701,9 +729,9 @@ const ACT={
   tasbih:(v,b)=>{ b.textContent=++tasbih; navigator.vibrate?.(tasbih%33?12:120); }, zero:()=>{tasbih=0;render();},
   msg:id=>{ const m=chat.find(x=>x.id===id); if(!m) return;
     $("dlg").innerHTML=`<p>${e(m.t)}</p><div class="row">${["❤️","😂","👍","🔥","😮","😢"].map(x=>btn("react",x,id+"|"+x)).join("")}</div><div class="row">${btn("reply","↩️ رد",id)}${m.u===me?btn("unsend","🗑 امسح",id):""}${btn("close","إغلاق","","ghost")}</div>`; $("dlg").showModal(); },
-  react:v=>{ const [id,x]=v.split("|"); db.set("chat/"+id,{r:{[me]:x}}); $("dlg").close(); },
+  react:v=>{ const [id,x]=v.split("|"); db.set(mPath(id),{r:{[me]:x}}); $("dlg").close(); },
   reply:id=>{ replyTo=id; $("replyText").textContent="رد على: "+chat.find(x=>x.id===id).t.slice(0,60); $("replying").hidden=false; $("dlg").close(); $("chatIn").focus(); },
-  unsend:id=>{ db.remove("chat/"+id); $("dlg").close(); },
+  unsend:id=>{ db.remove(mPath(id)); $("dlg").close(); },
   quick:v=>send(v),
   delSubj:(id,b)=>{ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="متأكد؟"; return; } mySet({subjects:subs().filter(s=>s.id!==id)}); setTimeout(()=>render(true),30); },
   newSubj:()=>ask("مادة جديدة",[["t","اسم المادة"],["i","إيموجي","text","📘"]],o=>{ mySet({subjects:[...subs(),{id:uid(),n:o.t,i:o.i||"📘",c:"#3b82c4"}]}); setTimeout(()=>render(true),30); }),
@@ -796,15 +824,15 @@ const uci=m=>sqName(m.f)+sqName(m.t)+(m.q||""), uciAlt=m=>m.cs?sqName(m.f)+sqNam
 
 /* ── حالة المباراة: كل لاعب بيكتب نقلاته في بياناته هو بس ── */
 let sel=-1;
-function game(){ const all=Object.keys(users).flatMap(u=>list("chess",u)); if(!all.length) return null;
+function game(pick){ const all=Object.keys(users).flatMap(u=>list("chess",u).filter(d=>pick?d.gid===pick:d.vs?d.vs.includes(me)&&d.vs.includes(friend()):u===me||d.w===me)); if(!all.length) return null;
   const top=all.sort((a,b)=>b.at-a.at||(a.gid<b.gid?1:-1))[0], docs=all.filter(d=>d.gid===top.gid), moves=Object.assign({},...docs.map(d=>d.m||{}));
   let s=startPos(top.sd), last=null, n=0; const seen={}, key=()=>{ const k=s.b.join("")+s.w+s.c+(legal(s).some(m=>m.t===s.ep&&s.b[m.f].toLowerCase()==="p")?s.ep:""); return seen[k]=(seen[k]||0)+1; }; let reps=key();
   while(moves[n]){ const m=legal(s).find(x=>uci(x)===moves[n]||uciAlt(x)===moves[n]); if(!m) break; s=apply(s,m); last=m; n++; reps=Math.max(reps,key()); }
-  const resigned=docs.find(d=>d.resign)?.resign, can_=legal(s).length, other=Object.keys(users).find(u=>u!==top.w);
+  const resigned=docs.find(d=>d.resign)?.resign, can_=legal(s).length, other=top.vs?.find(u=>u!==top.w)||(top.w===me?friend():me);
   const minor=s.b.filter(p=>p!=="."&&p.toLowerCase()!=="k");
   const over=resigned?nameOf(resigned)+" استسلم":!can_?(inCheck(s)?"كش مات! الفايز "+nameOf(s.w?other:top.w):"تعادل: مفيش نقلة متاحة"):s.half>=100?"تعادل: قاعدة الخمسين نقلة":reps>=3?"تعادل: الوضع اتكرر 3 مرات":(!minor.length||(minor.length===1&&"bn".includes(minor[0].toLowerCase())))?"تعادل: القطع مش كفاية للمات":"";
   return {...top,s,n,last,over,white:top.w===me}; }
-const chessSet=(g,d)=>itemSet("chess-"+g.gid,{k:"chess",gid:g.gid,w:g.w,at:g.at,...(g.sd!=null?{sd:g.sd}:{}),...d});
+const chessSet=(g,d)=>itemSet("chess-"+g.gid,{k:"chess",gid:g.gid,w:g.w,at:g.at,...(g.vs?{vs:g.vs}:{}),...(g.sd!=null?{sd:g.sd}:{}),...d});
 
 const BOARDS={wood:["خشب كلاسيك",0,"#efe6d2","#7b5436"],sea:["بحر الخليج",150,"#dbeafe","#3b82c4"],nile:["ضفاف النيل",300,"#eef2d5","#5f8f4e"],royal:["ملكي",600,"#f5e6ff","#6d4aa8"],rose:["وردي",350,"#ffe4ec","#c0567a"],night:["ليل",800,"#8a93b8","#2b3158"]};
 const SETS={std:["عاجي وفحمي",0,"#f4efe4","#2b2b2e"],gold:["دهب وكحلي",250,"#ffd45c","#1c2456"],coral:["مرجاني وزمردي",400,"#ff8fa3","#064e3b"],ice:["تلج ونبيتي",500,"#bae6fd","#7f1d3a"]};
@@ -814,21 +842,21 @@ const BGS={none:["الأصلية",0,""],space:["الفضاء",400,"🌌"],forest
 const SHOP={b:["رقعة الشطرنج",BOARDS,"wood"],p:["قطع الشطرنج",SETS,"std"],e:["شارة جنب اسمك",EMBLEMS,"none"],fr:["إطار صورتك (بيظهر لصاحبك)",FRAMES,"none"],bg:["خلفية الموقع",BGS,"none"]};
 const worn=(t,u=me)=>SHOP[t][1][P(u).wear?.[t]]||SHOP[t][1][SHOP[t][2]];
 const hits=u=>list("goal",u).reduce((a,g)=>a+Object.values(g.hit||{}).filter(Boolean).length,0);
-const wallet=()=>stats(me).xp+hits(me)*20+boostPts()+list("chest").reduce((a,x)=>a+x.pts,0)-list("buy").reduce((a,x)=>a+x.price,0);
+const wallet=()=>notePts(me)+stats(me).xp+hits(me)*20+boostPts()+list("chest").reduce((a,x)=>a+x.pts,0)-list("buy").reduce((a,x)=>a+x.price,0);
 
 const PSRC={"wK": "<g fill=\"none\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path stroke-linejoin=\"miter\" d=\"M22.5 11.63V6M20 8h5\"/><path fill=\"#fff\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" d=\"M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5\"/><path fill=\"#fff\" d=\"M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10z\"/><path d=\"M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0\"/></g>", "wQ": "<g fill=\"#fff\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path d=\"M8 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0m16.5-4.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M41 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M16 8.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M33 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0\"/><path stroke-linecap=\"butt\" d=\"M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14z\"/><path stroke-linecap=\"butt\" d=\"M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z\"/><path fill=\"none\" d=\"M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0\"/></g>", "wR": "<g fill=\"#fff\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path stroke-linecap=\"butt\" d=\"M9 39h27v-3H9zm3-3v-4h21v4zm-1-22V9h4v2h5V9h5v2h5V9h4v5\"/><path d=\"m34 14-3 3H14l-3-3\"/><path stroke-linecap=\"butt\" stroke-linejoin=\"miter\" d=\"M31 17v12.5H14V17\"/><path d=\"m31 29.5 1.5 2.5h-20l1.5-2.5\"/><path fill=\"none\" stroke-linejoin=\"miter\" d=\"M11 14h23\"/></g>", "wB": "<g fill=\"none\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><g fill=\"#fff\" stroke-linecap=\"butt\"><path d=\"M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.94 3-2 3-2z\"/><path d=\"M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z\"/><path d=\"M25 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z\"/></g><path stroke-linejoin=\"miter\" d=\"M17.5 26h10M15 30h15\"/></g>", "wN": "<g fill=\"none\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path fill=\"#fff\" d=\"M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21\"/><path fill=\"#fff\" d=\"M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3\"/><path fill=\"#000\" d=\"M9.5 25.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0m5.433-9.75a.5 1.5 30 1 1-.866-.5.5 1.5 30 1 1 .866.5\"/></g>", "wP": "<path fill=\"#fff\" stroke=\"#000\" stroke-linecap=\"round\" stroke-width=\"1.5\" d=\"M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z\"/>", "bK": "<g fill=\"none\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path stroke-linejoin=\"miter\" d=\"M22.5 11.6V6\"/><path fill=\"#000\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" d=\"M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5\"/><path fill=\"#000\" d=\"M11.5 37a22.3 22.3 0 0 0 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10z\"/><path stroke-linejoin=\"miter\" d=\"M20 8h5\"/><path stroke=\"#ececec\" d=\"M32 29.5s8.5-4 6-9.7C34.1 14 25 18 22.5 24.6v2.1-2.1C20 18 9.9 14 7 19.9c-2.5 5.6 4.8 9 4.8 9\"/><path stroke=\"#ececec\" d=\"M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0\"/></g>", "bQ": "<g fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><g stroke=\"none\"><circle cx=\"6\" cy=\"12\" r=\"2.75\"/><circle cx=\"14\" cy=\"9\" r=\"2.75\"/><circle cx=\"22.5\" cy=\"8\" r=\"2.75\"/><circle cx=\"31\" cy=\"9\" r=\"2.75\"/><circle cx=\"39\" cy=\"12\" r=\"2.75\"/></g><path stroke-linecap=\"butt\" d=\"M9 26c8.5-1.5 21-1.5 27 0l2.5-12.5L31 25l-.3-14.1-5.2 13.6-3-14.5-3 14.5-5.2-13.6L14 25 6.5 13.5z\"/><path stroke-linecap=\"butt\" d=\"M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z\"/><path fill=\"none\" stroke-linecap=\"butt\" d=\"M11 38.5a35 35 1 0 0 23 0\"/><path fill=\"none\" stroke=\"#ececec\" d=\"M11 29a35 35 1 0 1 23 0m-21.5 2.5h20m-21 3a35 35 1 0 0 22 0m-23 3a35 35 1 0 0 24 0\"/></g>", "bR": "<g fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path stroke-linecap=\"butt\" d=\"M9 39h27v-3H9zm3.5-7 1.5-2.5h17l1.5 2.5zm-.5 4v-4h21v4z\"/><path stroke-linecap=\"butt\" stroke-linejoin=\"miter\" d=\"M14 29.5v-13h17v13z\"/><path stroke-linecap=\"butt\" d=\"M14 16.5 11 14h23l-3 2.5zM11 14V9h4v2h5V9h5v2h5V9h4v5z\"/><path fill=\"none\" stroke=\"#ececec\" stroke-linejoin=\"miter\" stroke-width=\"1\" d=\"M12 35.5h21m-20-4h19m-18-2h17m-17-13h17M11 14h23\"/></g>", "bB": "<g fill=\"none\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><g fill=\"#000\" stroke-linecap=\"butt\"><path d=\"M9 36c3.4-1 10.1.4 13.5-2 3.4 2.4 10.1 1 13.5 2 0 0 1.6.5 3 2-.7 1-1.6 1-3 .5-3.4-1-10.1.5-13.5-1-3.4 1.5-10.1 0-13.5 1-1.4.5-2.3.5-3-.5 1.4-2 3-2 3-2z\"/><path d=\"M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z\"/><path d=\"M25 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z\"/></g><path stroke=\"#ececec\" stroke-linejoin=\"miter\" d=\"M17.5 26h10M15 30h15\"/></g>", "bN": "<g fill=\"none\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path fill=\"#000\" d=\"M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21\"/><path fill=\"#000\" d=\"M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.04-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-1-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-2 2.5-3c1 0 1 3 1 3\"/><path fill=\"#ececec\" stroke=\"#ececec\" d=\"M9.5 25.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0m5.43-9.75a.5 1.5 30 1 1-.86-.5.5 1.5 30 1 1 .86.5\"/><path fill=\"#ececec\" stroke=\"none\" d=\"m24.55 10.4-.45 1.45.5.15c3.15 1 5.65 2.49 7.9 6.75S35.75 29.06 35.25 39l-.05.5h2.25l.05-.5c.5-10.06-.88-16.85-3.25-21.34s-5.79-6.64-9.19-7.16z\"/></g>", "bP": "<path stroke=\"#000\" stroke-linecap=\"round\" stroke-width=\"1.5\" d=\"M22.5 9a4 4 0 0 0-3.22 6.38 6.48 6.48 0 0 0-.87 10.65c-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47a6.46 6.46 0 0 0-.87-10.65A4.01 4.01 0 0 0 22.5 9z\"/>"};
 const PIECE=(p,fill,isW)=>`<svg viewBox="0 0 45 45" aria-hidden="true">${PSRC[(isW?"w":"b")+p.toUpperCase()].split(isW?'fill="#fff"':'fill="#000"').join('fill="'+fill+'"')}</svg>`;
 const VAL={p:1,n:3,b:3,r:5,q:9}, mat=(b,w)=>b.reduce((a,x)=>a+(x!=="."&&mine(x,w)?VAL[x.toLowerCase()]||0:0),0);
 function chessRes(g){ const o=g.over; if(!o) return ""; if(o.startsWith("تعادل")) return "draw"; const n=nameOf(me); return o.includes("الفايز")?(o.endsWith(n)?"win":"lose"):(o.startsWith(n)?"lose":"win"); }
 let sfxOn=store("mute")!=="1", unlocked=false, fxKey=null, fxCnt=0; addEventListener("pointerdown",()=>unlocked=true,{once:true});
-function tone(seq){ if(!sfxOn||!unlocked) return; try{ const a=(tone.a??=new AudioContext()); seq.forEach(([f,t,d,ty="sine"])=>{ const o=a.createOscillator(), g=a.createGain(); o.type=ty; o.frequency.value=f; g.gain.setValueAtTime(.12,a.currentTime+t); g.gain.exponentialRampToValueAtTime(.001,a.currentTime+t+d); o.connect(g).connect(a.destination); o.start(a.currentTime+t); o.stop(a.currentTime+t+d); }); }catch{} }
-const SFX={move:[[420,0,.08,"triangle"]],cap:[[260,0,.12,"square"],[180,.05,.12,"square"]],check:[[880,0,.12],[660,.12,.18]],win:[[523,0,.15],[659,.15,.15],[784,.3,.3]],lose:[[330,0,.2],[262,.2,.2],[196,.4,.35]],draw:[[440,0,.2],[440,.25,.2]]};
+function tone(seq){ if(!sfxOn||!unlocked) return; try{ const a=(tone.a??=new AudioContext()); seq.forEach(([f,t,d,ty="sine"])=>{ if(ty==="wood"){ const n=Math.ceil(a.sampleRate*d), buf=a.createBuffer(1,n,a.sampleRate), x=buf.getChannelData(0); for(let i=0;i<n;i++) x[i]=(Math.random()*2-1)*Math.exp(-i/(n*.12)); const src=a.createBufferSource(), bp=a.createBiquadFilter(), v=a.createGain(); src.buffer=buf; bp.type="bandpass"; bp.frequency.value=f; bp.Q.value=4; v.gain.value=.9; src.connect(bp).connect(v).connect(a.destination); src.start(a.currentTime+t); return; } const o=a.createOscillator(), g=a.createGain(); o.type=ty; o.frequency.value=f; g.gain.setValueAtTime(.12,a.currentTime+t); g.gain.exponentialRampToValueAtTime(.001,a.currentTime+t+d); o.connect(g).connect(a.destination); o.start(a.currentTime+t); o.stop(a.currentTime+t+d); }); }catch{} }
+const SFX={move:[[900,0,.09,"wood"]],cap:[[1500,0,.07,"wood"],[650,.06,.14,"wood"]],check:[[900,0,.09,"wood"],[880,.1,.18]],win:[[523,0,.15],[659,.15,.15],[784,.3,.3]],lose:[[330,0,.2],[262,.2,.2],[196,.4,.35]],draw:[[440,0,.2],[440,.25,.2]]};
 function chessFx(g){ const k=g.gid+"|"+g.n+"|"+(g.over?1:0), prev=fxKey, cnt=g.s.b.filter(x=>x!==".").length, was=fxCnt; fxKey=k; fxCnt=cnt; if(!prev||prev===k||!prev.startsWith(g.gid+"|")) return;
   const R=chessRes(g); if(R){ tone(SFX[R]); if(R==="win") party(); } else tone(SFX[inCheck(g.s)?"check":cnt<was?"cap":"move"]); }
 setInterval(()=>{ if(!me||!ready) return; try{ const g=game(); document.title=(g&&!g.over&&g.s.w===g.white?"♟ دورك · ":"")+"جِسر · مذاكرة سوا"; }catch{} },3000);
 Object.assign(ACT,{ setTtl:v=>{ if(v==="none") mySet({ttl:db.del}); else if(data[me]?.["ach-t-"+v]) mySet({ttl:v}); }, cMute:()=>{ sfxOn=!sfxOn; store("mute",sfxOn?"0":"1"); render(true); } });
 PAGES.chess=()=>{ const g=game(), f=friend();
-  const start=`<div class="row">${btn("cNew","عادي · أبيض","w|518","pri")}${btn("cNew","عادي · أسود","b|518")}</div><div class="row">${btn("cNew","Chess960 · أبيض","w|960","pri")}${btn("cNew","Chess960 · أسود","b|960")}</div>`;
+  const start=`<p class="mute">ابدأ مباراة جديدة بدعوة من قائمة الأصدقاء.</p>`;
   if(!f) return card("♟️ الشطرنج",empty("صاحبك لازم يدخل الموقع مرة واحدة الأول."),"","wide");
   if(!g) return card("♟️ الشطرنج",empty("مفيش مباراة لسه.")+start,"","wide");
   const R=chessRes(g), md=mat(g.s.b,g.white)-mat(g.s.b,!g.white); chessFx(g); const [,,light,dark]=worn("b"), turnMine=g.s.w===g.white&&!g.over, targets=sel<0?[]:legal(g.s).filter(m=>m.f===sel).map(m=>m.cs?ktOf(m):m.t), chk=inCheck(g.s)?g.s.b.indexOf(g.s.w?"K":"k"):-1;
@@ -865,15 +893,18 @@ const toEn=x=>x.replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
 const subjIn=c=>subs().find(x=>nrm(x.n).split(" ").map(w=>w.replace(/^ال/,"")).filter(w=>w.length>2&&w!=="لغه").some(w=>c.includes(w)));
 const dueIn=c=>{ const m=c.match(/بعد (\d+) (?:يوم|ايام)/); return /بكر[هة]|غدا/.test(c)?add(today(),1):m?add(today(),+m[1]):/الاسبوع (?:الجاي|القادم)/.test(c)?add(today(),7):today(); };
 const minsIn=c=>{ let m; if(/ساعتين/.test(c)) return 120; if(/(?:نص|نصف) ساع/.test(c)) return 30; if(m=c.match(/(\d+(?:\.\d+)?)\s*(?:ساع|س\b)/)) return Math.round(+m[1]*60); if(m=c.match(/(\d+)\s*(?:دقيق|دقايق|د\b)/)) return +m[1]; if(/ساعه/.test(c)) return 60; return 0; };
-const aiSay=(h,u)=>{ const l=$("aiLog"); if(!l) return; l.insertAdjacentHTML("beforeend",`<div class="aib ${u?"u":""}">${h}</div>`); l.scrollTop=l.scrollHeight; };
+const aiSay=(h,u)=>{ if(!u&&h.startsWith("✅")&&ready) db.set(nPath(uid()),{k:"log",title:h,at:Date.now()}); const l=$("aiLog"); if(!l) return; l.insertAdjacentHTML("beforeend",`<div class="aib ${u?"u":""}">${h}</div>`); l.scrollTop=l.scrollHeight; };
 function aiOpen(){ const d=$("ai"), p=petOf(); if(!d.dataset.built){ d.dataset.built=1;
   d.innerHTML=`<div class="row between"><b id="aiHead"></b>${btn("aiClose","✕","","ghost")}</div><div id="aiLog" role="log"></div><div class="chips">${ASSIST.map(([k,i,q])=>btn("aiQuick",i+" "+q,k)).join("")}</div><div class="row" style="flex-wrap:nowrap"><input id="aiIn" autocomplete="off" placeholder="اكتب كل طلباتك في رسالة واحدة…" aria-label="رسالتك"><button type="button" class="pri" data-a="aiSend">إرسال</button></div>`;
   $("aiIn").onkeydown=ev=>{ if(ev.key==="Enter"){ ev.preventDefault(); ACT.aiSend(); } };
-  aiSay("أهلًا! اكتب طلباتك كلها في رسالة واحدة وأنا أنفّذها، مثلًا:<br><b>«ضيف مهمة حل ورقة فيزياء بكرة وركز 25 دقيقة في الكيمياء وكم ساعة ذاكرت»</b><br>أو اختار من الاختصارات تحت."); }
-  $("aiHead").textContent=(p?p.face+" "+p.n:"🐣 رفيق جِسر")+" · رفيقك الذكي"; if(!d.open) d.showModal(); $("aiIn").focus(); }
+  aiSay("أهلًا! أنا المعلم. اكتب <b>مساعدة</b> تشوف أقدر أعمل إيه."); }
+  $("aiHead").textContent="المعلم"+(p?" "+p.face:""); if(!d.open) d.showModal(); $("aiIn").focus(); }
 function aiRun(text){ const parts=toEn(text).split(/[\n؟?!.،,;؛]+|\s+(?:ثم|وبعدين|وبعد كده)\s+|\s+و\s*(?=(?:ضيف|أضف|اضف|اعمل|ركز|ركّز|سجل|سجّل|كم|كام|متى|امتى|مين|ابعت|أرسل|ارسل|وريني))/).map(x=>x.trim()).filter(Boolean); let acted=false;
   for(const raw of parts){ const c=nrm(raw), sb=subjIn(c), run=k=>aiSay(ASSIST.find(x=>x[0]===k)[3]());
-    if(/(ضيف|اضف|اعمل|اكتب).*مهم/.test(c)){ let t=raw.replace(/^.*?مهم[ةه]\s*/,"").replace(/بكر[ةه]|غدا|النهارده|اليوم|بعد \d+ (?:يوم|ايام|أيام)/g,"").replace(/(?:في\s*)?(?:مادة|ماده)?\s*/,"");
+    const note=raw.match(/(?:ملاحظة|ملاحظه)\s+(.+)/), cat=raw.match(/تصنيف(?:ا|ًا)?\s+(?:باسم\s+|اسمه\s+)?(.+)/), ch=/شطرنج/.test(c)&&Object.keys(users).find(u=>u!==me&&c.includes(nrm(nameOf(u))));
+    if(ch){ if(invite(ch,"w",518)){ acted=true; aiSay("✅ بعت دعوة شطرنج إلى "+e(nameOf(ch))); } }
+    else if(cat||note){ if(!can()) return; const t=(cat||note)[1].trim(); db.set(nPath(uid()),{title:t,body:"",type:"personal",pr:"n",at:Date.now(),...(cat?{cat:t}:{})}); acted=true; aiSay("✅ "+(cat?"أنشأت تصنيف وفيه أول ملاحظة: ":"ضفت ملاحظة: ")+e(t)); }
+    else if(/(ضيف|اضف|اعمل|اكتب).*مهم/.test(c)){ let t=raw.replace(/^.*?مهم[ةه]\s*/,"").replace(/بكر[ةه]|غدا|النهارده|اليوم|بعد \d+ (?:يوم|ايام|أيام)/g,"").replace(/(?:في\s*)?(?:مادة|ماده)?\s*/,"");
       if(sb) nrm(sb.n).split(" ").map(w=>w.replace(/^ال/,"")).filter(w=>w.length>2&&w!=="لغه").forEach(w=>{ t=t.replace(new RegExp("\\s*(?:في\\s+)?(?:ال)?"+w,"i"),""); });
       t=t.replace(/\s+/g," ").trim()||("مذاكرة "+(sb?.n||"")); const due=dueIn(c); if(!can()) return; itemSet(uid(),{k:"task",t,subj:sb?.id||"",due,pr:"n",rep:"",at:Date.now()}); acted=true;
       aiSay(`✅ ضفت مهمة «${e(t)}»${sb?" في "+e(sb.n):""} · ${due===today()?"النهارده":fmtDay(due)}`); }
@@ -906,14 +937,59 @@ function goals(u,own){ const gs=list("goal",u).sort((a,b)=>a.due.localeCompare(b
     <div class="tl"><i style="width:${Math.min(100,pct)}%"></i><s style="right:${Math.min(100,100*c.expect/g.total)}%" title="المفروض تكون هنا"></s></div>
     <p class="mute">${c.done} من ${g.total} ${e(g.unit)} · من ${fmtDay(g.start)} لحد ${fmtDay(g.due)} · فاضل ${c.left} يوم مذاكرة</p>
     <p>النهارده: <b>${c.now} من ${Math.max(0,c.need)}</b>${c.studyDay?"":" (يوم راحة)"}</p>${own?`<div class="row">${btn("gLog","+ سجّل إنجاز",g.id,"pri")}${btn("del","🗑",g.id,"ghost")}</div>`:""}</div>`; }).join("")||empty(own?"ضيف أول مادة وميعاد خلاصها.":"لسه ما كتبش خطته."); }
-PAGES.goals=()=>{ const f=friend(); return card("🎯 خطتي",goals(me,true),btn("gNew","+ مادة للخطة","","pri"),"wide")+(f?card("خطة "+e(nameOf(f)),goals(f,false),"","wide"):""); };
+/* ── ملاحظاتي (خاصة بصاحبها) · أصدقائي ── */
+const NT={personal:["شخصية",2],med:["دواء",2],sport:["تمرين",3],study:["دراسة",3],idea:["فكرة",2],remind:["تذكير",2]};
+const NP={u:["عاجلة",2],m:["متوسطة",1],n:["عادية",0]};
+const noteWorth=n=>Math.min(5,(NT[n.type]?.[1]||2)+(NP[n.pr]?.[1]||0));
+const notePts=u=>list("npt",u).reduce((a,x)=>a+(x.pts||0),0);
+const nPath=id=>"notes/"+me+"/items/"+id;
+const nDone=n=>n.daily?n.doneOn===today():!!n.doneOn;
+const svg=d=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const nIcon=(act,id,label,d)=>`<button type="button" class="ghost" data-a="${act}" data-v="${e(id)}" aria-label="${label}" title="${label}">${svg(d)}</button>`;
+let nQ="", nCat="", nArc=false;
+PAGES.notes=()=>{ const raw=Object.entries(notes[me]||{}).map(([id,n])=>({...n,id})), all=raw.filter(n=>n.k!=="log"), logs=raw.filter(n=>n.k==="log").sort((a,b)=>b.at-a.at).slice(0,30);
+  const cats=[...new Set(all.map(n=>n.cat).filter(Boolean))];
+  const rank=n=>(n.pin?0:10)+(nDone(n)?5:0)+({u:0,m:1,n:2}[n.pr]??2);
+  const rows=all.filter(n=>!!n.arc===nArc&&(!nCat||n.cat===nCat)).sort((a,b)=>rank(a)-rank(b)||b.at-a.at).map(n=>{
+    const q=[n.title,n.body,n.cat,NT[n.type]?.[0]].join(" ").toLowerCase();
+    return `<div class="item ${nDone(n)?"on":""}" data-q="${e(q)}" ${q.includes(nQ)?"":"hidden"}>${n.task?nIcon("nDone",n.id,"إنجاز",nDone(n)?"M5 12l5 5 9-10":"M12 3a9 9 0 100 18 9 9 0 000-18"):""}
+      <span class="grow" data-a="nEdit" data-v="${e(n.id)}" role="button" tabindex="0"><b>${e(n.title||"بدون عنوان")}</b><br><span class="mute">${[NT[n.type]?.[0],NP[n.pr]?.[0],n.cat&&e(n.cat),n.daily&&"يومية",n.due&&e(n.due.replace("T"," ")),n.task&&"+"+noteWorth(n)+" نقط"].filter(Boolean).join("، ")}</span></span>
+      ${nIcon("nPin",n.id,n.pin?"إلغاء التثبيت":"تثبيت","M12 17v5M8 3h8l-1 7 3 4H6l3-4z")}${nIcon("nArc",n.id,n.arc?"استرجاع":"أرشفة","M3 4h18v4H3zM5 8v12h14V8M10 12h4")}${nIcon("nDel",n.id,"حذف","M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14")}</div>`; }).join("");
+  return card("ملاحظاتي",`<input type="search" id="nQ" placeholder="ابحث في ملاحظاتك" aria-label="بحث" value="${e(nQ)}">
+    <div class="row">${[["","الكل"],...cats.map(c=>[c,c])].map(([v,l])=>btn("nCat",e(l),v,v===nCat?"pri":"ghost")).join("")}${btn("nArcView",nArc?"رجوع للملاحظات":"الأرشيف","","ghost")}</div>
+    ${rows||empty(nArc?"الأرشيف فاضي.":"لسه مفيش ملاحظات. ابدأ بأول واحدة.")}${logs.length?`<details><summary>سجل أوامر المعلم</summary>${logs.map(l=>`<p class="mute">${fmtDay(dayIn(tzOf(me),l.at))}: ${l.title}</p>`).join("")}</details>`:""}`,btn("nEdit","ملاحظة جديدة","","pri"),"wide"); };
+document.addEventListener("input",ev=>{ if(ev.target.id!=="nQ") return; nQ=ev.target.value.toLowerCase(); document.querySelectorAll("[data-q]").forEach(x=>x.hidden=!x.dataset.q.includes(nQ)); });
+function noteForm(id){ if(!can()) return; const old=notes[me]?.[id], nid=old?id:uid(), n=old||{type:"personal",pr:"n",at:Date.now()}, d=$("dlg");
+  const sel=(k,o)=>`<select name="${k}">${opts(Object.entries(o).map(([v,x])=>[v,x[0]]),n[k])}</select>`;
+  const chk=(k,l)=>`<label><input type="checkbox" name="${k}" ${n[k]?"checked":""}> ${l}</label>`;
+  d.innerHTML=`<form method="dialog"><h2>ملاحظة</h2><label>العنوان<input name="title" maxlength="120" value="${e(n.title||"")}"></label><label>التفاصيل<textarea name="body" rows="6" maxlength="5000">${e(n.body||"")}</textarea></label>
+    <label>النوع${sel("type",NT)}</label><label>الأولوية${sel("pr",NP)}</label><label>التصنيف (اكتب اللي يعجبك)<input name="cat" maxlength="40" value="${e(n.cat||"")}"></label>
+    <label>الموعد (اختياري)<input type="datetime-local" name="due" value="${e(n.due||"")}"></label>${chk("task","دي مهمة ليها نقط")}${chk("daily","بتتكرر كل يوم")}
+    <p class="mute">بتتحفظ لوحدها.</p><button class="pri">تم</button></form>`;
+  const f=d.querySelector("form"); let t, last="";
+  const save=()=>{ clearTimeout(t); const o=Object.fromEntries(new FormData(f)); o.task=!!(o.task||o.daily); o.daily=!!o.daily;
+    const j=JSON.stringify(o); if(j===last||(!old&&!last&&!o.title.trim()&&!o.body.trim())) return; last=j; db.set(nPath(nid),{...o,at:n.at}); };
+  f.oninput=()=>{ clearTimeout(t); t=setTimeout(save,700); }; f.onsubmit=save; d.addEventListener("close",save,{once:true}); d.showModal(); }
+const earned=u=>stats(u).xp+hits(u)*20+notePts(u);
+PAGES.friends=()=>card("أصدقائي",Object.keys(users).sort((a,b)=>earned(b)-earned(a)).map((u,i)=>{ const x=stats(u), p=P(u), top=Math.max(1,...Object.keys(users).map(weekMin));
+  return `<div class="item" style="flex-wrap:wrap"><b>${i+1}</b><span class="av">${av(u)}</span><span class="grow"><b>${e(nameOf(u))}${u===me?" (أنت)":""}</b><br><span class="mute">${e(PRESETS[p.cur]?.n||"")}</span></span><b>${earned(u)} نقطة</b>
+    <div style="flex-basis:100%">${meter("مذاكرة الأسبوع",hrs(weekMin(u)),weekMin(u)/top*100,"#10a37f")}<p class="mute">${x.done} مهمة مكتملة، مستوى ${x.level}، ${x.streak} يوم متتالي</p>
+    ${u===me?`<a href="#settings">عدّل بياناتي وموادي</a>`:btn("pal",u===friend()?"صديقك المختار: افتح صفحته":"اختاره للعب والتحدي",u,u===friend()?"pri":"")}</div></div>`; }).join(""),"","wide");
 
 PAGES.shop=()=>card("🛍️ المتجر",`<p>رصيدك <b class="big">${wallet()}</b> نقطة</p><p class="mute">النقاط من المهام والمذاكرة والصلاة والمراجعة، و+20 لكل يوم تكمّل فيه حصة مادة من الخطة.</p>`+Object.entries(SHOP).map(([t,[title,items,def]])=>`<h3>${title}</h3>`+Object.entries(items).map(([k,[n,price,a,b]])=>{ const owned=!price||data[me]?.["buy-"+t+k], on=(P().wear?.[t]||def)===k;
   return `<div class="item">${b?`<span class="sw" style="background:linear-gradient(135deg,${a} 50%,${b} 50%)"></span>`:`<span>${a||"▫️"}</span>`}<span class="grow">${n}<p class="mute">${price?price+" نقطة":"مجاني"}</p></span>${on?"<b>مستخدم ✓</b>":btn(owned?"wear":"buy",owned?"استخدم":"اشتري",t+"|"+k,owned?"":"pri")}</div>`; }).join("")).join(""),"","wide");
 
 Object.assign(ACT,{
   go2:v=>location.hash=v,
-  cNew:v=>{ const [col,md]=String(v).split("|"), f=friend(), old=game(), at_=Math.max(Date.now(),(old?.at||0)+1); if(f) chessSet({gid:uid(),w:col==="w"?me:f,sd:md==="960"?Math.floor(Math.random()*960):518,at:at_},{m:{}}); sel=-1; },
+  room:r=>{ room=r; replyTo=null; $("replying").hidden=true; chatSig=""; db.watch(); render(); },
+  newGroup:()=>ask("مجموعة جديدة",[["name","اسم المجموعة"],...Object.keys(users).filter(u=>u!==me).map(u=>[u,e(nameOf(u)),"select",[["1","ضيفه"],["0","لأ"]]])],o=>{ const m=[me,...Object.keys(users).filter(u=>o[u]==="1")]; if(!o.name.trim()) return toast("اكتب اسم للمجموعة."); const id="g-"+uid(), g={name:o.name.trim().slice(0,40),m}; groups[id]=g; db.set("rooms/"+id,g); },"أنشئ"),
+  nEdit:id=>noteForm(id), nCat:v=>{ nCat=v; render(); }, nArcView:()=>{ nArc=!nArc; nCat=""; render(); },
+  nPin:id=>can()&&db.set(nPath(id),{pin:!notes[me][id].pin}), nArc:id=>can()&&db.set(nPath(id),{arc:!notes[me][id].arc}),
+  nDel:id=>ask("تحذف الملاحظة نهائيًا؟",[],()=>db.remove(nPath(id)),"احذف"),
+  nDone:id=>{ const n=notes[me][id]; if(!can()) return; const on=!nDone(n), d=today(); db.set(nPath(id),{doneOn:on?d:""});
+    const key="npt-"+id+(n.daily?"-"+d:""); if(on&&!data[me]?.[key]&&list("npt").filter(x=>x.on===d).length<10) itemSet(key,{k:"npt",pts:noteWorth(n),on:d}); },
+  pal:u=>{ const same=u===friend(); store("pal",u); sel=-1; if(same) location.hash="friend"; else render(true); },
+  cNew:v=>{ const [col,md]=String(v).split("|"), f=friend(), old=game(), at_=Math.max(Date.now(),(old?.at||0)+1); if(f) chessSet({gid:uid(),w:col==="w"?me:f,sd:md==="960"?Math.floor(Math.random()*960):518,at:at_,vs:[me,f]},{m:{}}); sel=-1; },
   cTap:v=>{ const g=game(), i=+v; if(!g||g.over||g.s.w!==g.white) return;
     const ms=legal(g.s).filter(m=>m.f===sel&&(m.t===i||(m.cs&&ktOf(m)===i)));
     if(!ms.length){ sel=mine(g.s.b[i],g.s.w)&&i!==sel?i:-1; return render(); }
@@ -933,6 +1009,121 @@ Object.assign(ACT,{
   wear:v=>{ const [t,k]=v.split("|"); mySet({wear:{[t]:k}}); }
 });
 
+/* ── دعوات الشطرنج · الحالة · السجل · الجسران ── */
+const fresh=t=>t>Date.now()-9e4;
+const status_=u=>fresh(P(u).playing)?"داخل مباراة":P(u).live?.until>Date.now()?"مشغول":fresh(P(u).online)&&!P(u).away?"متاح":"غير متصل";
+function invite(u,col,sd){ if(!can()) return false; inbox.filter(m=>m.type==="chess"&&m.from===me&&m.to===u).forEach(m=>db.remove("inbox/"+m.id)); db.set("inbox/"+uid(),{type:"chess",from:me,to:u,w:col==="w"?me:u,sd,ans:"",at:Date.now()}); toast("الدعوة اتبعتت."); return true; }
+const chess0=PAGES.chess;
+PAGES.chess=()=>{ const inv=inbox.filter(m=>m.type==="chess"), others=Object.keys(users).filter(u=>u!==me);
+  const rows=others.map(u=>{ const got=inv.find(m=>m.from===u&&m.to===me&&m.ans===""), sent=inv.find(m=>m.from===me&&m.to===u);
+    return `<div class="item" style="flex-wrap:wrap"><span class="grow"><b>${e(nameOf(u))}</b><br><span class="mute">${status_(u)}${sent?(sent.ans==="no"?"، رفض دعوتك":"، مستني رده"):""}</span></span>
+    ${got?`<span>بيدعوك${got.sd===518?"":" لـ Chess960"}</span>${btn("cAccept","اقبل",got.id,"pri")}${btn("cReject","ارفض",got.id)}`:`${btn("cInvite","ادعه (أبيض)",u+"|w|518","pri")}${btn("cInvite","أسود",u+"|b|518")}${btn("cInvite","960",u+"|w|960")}`}
+    ${btn("cWatch","مباراتكم",u,"ghost")}</div>`; }).join("");
+  const ids=[...new Set(Object.keys(users).flatMap(u=>list("chess",u)).filter(d=>d.vs?.includes(me)).sort((a,b)=>b.at-a.at).map(d=>d.gid))].slice(0,10);
+  const hist=ids.map(id=>{ const g=game(id), o=g.vs.find(u=>u!==me), r=chessRes(g); return `<div class="item"><span class="grow">ضد ${e(nameOf(o))}${g.sd===518?"":" (960)"}</span><span class="mute">${r==="win"?"فوز":r==="lose"?"خسارة":r?"تعادل":"جارية"}، ${g.n} نقلة</span></div>`; }).join("");
+  return card("الأصدقاء",rows,"","wide")+chess0()+card("سجل المباريات",hist||empty("لسه مفيش مباريات."),"","wide"); };
+function twoBridges(){ const all=Object.keys(users).sort(), old=all.filter(u=>P(u).og||P(u).seen), neu=all.filter(u=>!old.includes(u));
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px">${[old,neu].map(us=>{ const t=us.map(u=>e(nameOf(u))).join(" و")||"في انتظار أصحاب الجسر"; const two=us.includes(me)?[me,...us.filter(u=>u!==me)]:us;
+    return `<div><b>${t}</b>${scene(two[0]??null,two[1]??null).svg}<div>${two.slice(0,2).map(u=>`${e(nameOf(u))}: ${hrs(totalMin(u))}، ${earned(u)} نقطة`).join("<br>")}</div></div>`; }).join("")}</div>`; }
+/* ── غرفة التركيز · التقويم · سجل المشتريات ── */
+const focus0=PAGES.focus;
+PAGES.focus=()=>{ const inRoom_=Object.keys(users).filter(u=>P(u).live?.until>Date.now());
+  return focus0()+card("غرفة التركيز المشتركة",inRoom_.map(u=>`<div class="item"><span class="grow"><b>${e(nameOf(u))}</b><br><span class="mute">${e(subj(P(u).live.s,u).n)}، باقي ${Math.ceil((P(u).live.until-Date.now())/6e4)} د</span></span>${u===me?"":btn("fJoin","ذاكر معاه",u,"pri")}</div>`).join("")||empty("الغرفة فاضية. ابدأ المؤقت وهتظهر لأصحابك."),"","wide"); };
+PAGES.calendar=()=>{ const ev=[];
+  Object.keys(users).forEach(u=>list("exam",u).forEach(x=>ev.push([x.date,"امتحان "+x.t+" ("+nameOf(u)+")"])));
+  list("task").filter(t=>!t.rep&&!t.doneOn&&t.due).forEach(t=>ev.push([t.due,"مهمة: "+t.t]));
+  Object.values(notes[me]||{}).filter(n=>n.due&&!n.arc&&n.k!=="log").forEach(n=>ev.push([n.due.slice(0,10),"ملاحظة: "+(n.title||"بدون عنوان")+" "+n.due.slice(11)]));
+  let day=""; const rows=ev.filter(x=>x[0]>=today()).sort((a,b)=>a[0].localeCompare(b[0])).slice(0,60).map(([d,t])=>{ const head=d!==day?`<h3>${fmtDay(d)}</h3>`:""; day=d; return head+`<div class="item">${e(t)}</div>`; }).join("");
+  return card("التقويم",rows||empty("مفيش مواعيد جاية. حدد موعد لمهمة أو ملاحظة وهتظهر هنا."),"","wide"); };
+const shop0=PAGES.shop;
+const buyName=id=>{ for(const [t,[,items]] of Object.entries(SHOP)) for(const [k,v] of Object.entries(items)) if(id==="buy-"+t+k) return v[0]; const k=id.split("-").at(-1); return id.startsWith("buy-pet-")?PETS[k]?.[0]:id.startsWith("buy-gift-")?"هدية لصديق":id.startsWith("buy-boost-")?"معزز نقاط":"منتج من المتجر"; };
+PAGES.shop=()=>shop0()+card("سجل المشتريات",buys().sort((a,b)=>b.id<a.id?-1:1).map(b=>`<div class="item"><span class="grow">${e(buyName(b.id))}</span><span>🪙 ${+b.price||0}</span></div>`).join("")||empty("لسه ما اشتريتش حاجة."),"","wide");
+Object.assign(ACT,{ fJoin:u=>{ store("pal",u); ACT.join(); }, attach:()=>$("doc").click() });
+$("doc").onchange=ev=>{ const f=ev.target.files[0]; ev.target.value=""; if(!f||!can()) return; if(f.size>500000) return toast("أقصى حجم للملف 500 كيلوبايت."); const r=room, fr=new FileReader(); fr.onload=()=>send("📎 "+f.name.slice(0,80),{file:fr.result,fname:f.name.slice(0,80)},r); fr.readAsDataURL(f); };
+
+const invSeen=new Set();
+function social(){ if(!ready) return; if(oldOk&&!P().og) mySet({og:true});
+  inbox.filter(m=>m.type==="chess").forEach(m=>{ if(m.to===me&&m.ans===""&&!invSeen.has(m.id)){ invSeen.add(m.id); toast(nameOf(m.from)+" بيدعوك للشطرنج"); }
+    if(m.from===me&&m.ans==="yes"&&!invSeen.has(m.id)){ invSeen.add(m.id); store("pal",m.to); sel=-1; db.remove("inbox/"+m.id); location.hash="chess"; } }); }
+setInterval(()=>{ social(); const g=me&&ready&&route()==="chess"&&!document.hidden&&game(); if(g&&!g.over&&!fresh((P().playing||0)+6e4)) mySet({playing:Date.now()}); },3000);
+Object.assign(ACT,{ cInvite:v=>{ const [u,c,sd]=v.split("|"); invite(u,c,sd==="960"?Math.floor(Math.random()*960):518); },
+  cReject:id=>can()&&db.set("inbox/"+id,{ans:"no"}),
+  cWatch:u=>{ store("pal",u); sel=-1; render(true); },
+  cAccept:id=>{ const v=inbox.find(m=>m.id===id); if(!v||!can()) return; store("pal",v.from); sel=-1; chessSet({gid:id,w:v.w,sd:v.sd,at:Math.max(Date.now(),(game()?.at||0)+1),vs:[v.from,me]},{m:{}}); db.set("inbox/"+id,{ans:"yes"}); render(true); } });
+
+/* ── خطة إنهاء المنهج ── */
+const syl=()=>data[me]?.syl;
+function sylDays(){ const p=syl(); if(!p) return null; const d=today(), all=list("lesson"), by={};
+  all.filter(l=>!l.lv&&l.doneOn!==d).forEach(l=>(by[l.subj]??=[]).push(l));
+  const pool=all.filter(l=>l.doneOn===d); while(Object.values(by).some(a=>a.length)) Object.values(by).forEach(a=>a.length&&pool.push(a.shift()));
+  const left=Math.max(1,diff(p.end,d)+1), q=Math.ceil(pool.length/left), days=[];
+  for(let i=0;i*q<pool.length;i++) days.push([add(d,i),pool.slice(i*q,(i+1)*q)]);
+  return {days,q,left,total:all.length,done:all.filter(l=>l.lv).length,todo:(days[0]?.[1]||[]).filter(l=>!l.lv)}; }
+const lessonRow=(l,act)=>`<div class="item ${l.lv?"on":""}"><span class="grow">${e(l.t)}<br><span class="mute">${e(subj(l.subj).n)}</span></span>${act&&!l.lv?btn("sDone","خلصته",l.id,"pri"):""}</div>`;
+function setPlan(days){ itemSet("syl",{k:"syl",end:add(today(),Math.max(1,Math.min(400,Math.round(days)))-1)}); }
+function setRate(n,per){ const left=list("lesson").filter(l=>!l.lv).length; if(!left||!(n>0)||!(per>0)) return toast("ضيف دروسك الأول."); setPlan(Math.ceil(left/n*per)); }
+PAGES.plan=()=>{ const x=sylDays(), bySubj=subs().map(s=>{ const l=list("lesson").filter(l=>l.subj===s.id), done=l.filter(a=>a.lv).length; return `<div class="item"><span class="grow">${meter(e(s.n)+" ("+done+" من "+l.length+")",l.length?Math.round(100*done/l.length)+"%":"",l.length?100*done/l.length:0,color(s.c))}</span>${btn("newLesson","أضف دروس",s.id)}</div>`; }).join("");
+  const head=card("خطة إنهاء المنهج",x?`<p>${x.done} من ${x.total} درس. ${x.todo.length?`باقي لك النهارده ${x.todo.length}، ومعاك ${x.left} يوم.`:x.done<x.total?"خلصت مطلوب النهارده.":"ضيف دروس أو راجع موادك."}</p>`:empty("دخّل دروسك، وحدد المدة أو المعدل، وأنا أوزعها على الأيام."),`<span class="row">${btn("sByDays","أخلص في مدة","","pri")}${btn("sByRate","كام درس كل كام يوم")}</span>`,"wide");
+  const plan=x?x.days.slice(0,30).map(([d,ls],i)=>`<h3>${i?fmtDay(d):"النهارده"}</h3>${ls.map(l=>lessonRow(l,!i)).join("")}`).join(""):"";
+  return head+(plan?card("توزيع الأيام",plan,"","wide"):"")+card("موادك",bySubj||empty("ضيف موادك من الإعدادات."),"","wide"); };
+Object.assign(ACT,{ sByDays:()=>ask("تخلص المنهج في قد إيه؟",[["n","عدد الأيام","number",60]],o=>+o.n>0&&setPlan(+o.n)),
+  sByRate:()=>ask("معدل المذاكرة",[["n","عدد الدروس","number",3],["d","كل كام يوم","number",1]],o=>setRate(+o.n,+o.d)),
+  sDone:id=>itemSet(id,{lv:1,next:add(today(),1),doneOn:today()}),
+  sNotify:()=>window.Notification?.requestPermission().then(()=>render(true)),
+  fLen:m=>{ if(fz) return toast("وقّف المؤقت الحالي الأول."); len=+m; render(true); },
+  fLesson:id=>{ focusSubj=data[me][id].subj; toast("المؤقت هيتحسب للمادة دي."); render(true); } });
+const homeP=PAGES.home;
+PAGES.home=()=>{ const x=sylDays(); return (x?.todo.length?card("مطلوب منك النهارده",x.todo.map(l=>lessonRow(l,true)).join(""),`<a href="#plan">الخطة</a>`,"wide"):"")+homeP(); };
+setInterval(()=>{ if(!me||!ready) return; const x=sylDays(); if(!x?.todo.length||store("syl-"+me)===today()) return; store("syl-"+me,today()); const t="عندك "+x.todo.length+" درس في خطة النهارده"; toast(t); if(window.Notification?.permission==="granted") try{ new Notification("جِسر",{body:t}); }catch{} },15000);
+/* ── صفحة ركّز ── */
+const focusP=PAGES.focus;
+PAGES.focus=()=>{ const goal=P().goal||240, st=studied(today()), week=lastDays(7), top=Math.max(60,...week.map(d=>studied(d))), x=sylDays();
+  return focusP()+card("جلستك",`<div class="row">${[25,50,90].map(m=>btn("fLen",m+" دقيقة",m,len===m?"pri":"ghost")).join("")}${window.Notification&&Notification.permission!=="granted"?btn("sNotify","فعّل التذكير","","ghost"):""}</div>
+    ${meter("هدف النهارده",hrs(st)+" من "+hrs(goal),Math.min(100,100*st/goal),"#10a37f")}${week.map(d=>meter(fmtDay(d),hrs(studied(d)),100*studied(d)/top,"#3b82c4")).join("")}
+    ${x?.todo.map(l=>`<div class="item"><span class="grow">${e(l.t)}</span>${btn("fLesson","ركّز عليه",l.id)}</div>`).join("")||""}`,"","wide"); };
+/* ── أيقونات قائمة المزيد ── */
+const ICONS={"🎨":"M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3","🧭":"M5 21V4h13l-3 4 3 4H5","📝":"M6 3h9l4 4v14H6zM9 12h7M9 16h7","📅":"M4 6h16v15H4zM4 10h16M8 3v5M16 3v5","🔥":"M12 3c1 5 6 6 6 11a6 6 0 01-12 0c0-3 2-4 3-6 1 2 3 1 3-5","♟️":"M9 8a3 3 0 116 0 3 3 0 01-6 0M10 11l-2 7h8l-2-7M6 21h12","🛍️":"M5 8h14l-1 13H6zM9 9V6a3 3 0 016 0v3","🗓️":"M4 5h16v16H4zM4 10h16M10 10v11","📚":"M4 4h5v16H4zM9 4h5v16H9zM15 5l4-1 2 15-4 1z","📈":"M4 4v16h16M7 15l4-4 3 3 5-7","🃏":"M8 3h11v15H8zM5 7v14h11","🕌":"M5 21v-8a7 7 0 0114 0v8zM12 6V3","🌉":"M2 17h20M4 17C8 7 16 7 20 17M12 10v7","🏅":"M12 14a5 5 0 100 10 5 5 0 000-10M8 3l4 11 4-11","⚙️":"M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"};
+const moreP=PAGES.more;
+PAGES.more=()=>moreP().replace(/<i>(.*?)<\/i>/g,(m,k)=>ICONS[k]?`<i>${svg(ICONS[k]).replace('width="18" height="18"','width="28" height="28"')}</i>`:m);
+/* ── سماء التركيز ── */
+const live_=u=>P(u).live?.until>Date.now();
+function sky(){ const us=Object.keys(users), best=[...us].sort((x,y)=>weekMin(y)-weekMin(x))[0];
+  const dots=Array.from({length:60},(_,i)=>`<circle cx="${(i*67)%100}%" cy="${(i*41)%97}%" r="${i%9?0.8:1.6}" fill="#fff" opacity="${.25+(i%5)*.14}" style="animation:tw ${2+i%4}s ${i%7*.3}s infinite alternate"/>`).join("");
+  const star=u=>{ const on=live_(u), here=fresh(P(u).online)&&!P(u).away, c=on?"#ffd45c":here?"#e8ecff":"#59618f", n=Math.floor(studied(today(u),u)/25);
+    return `<div style="text-align:center;min-width:0"><svg viewBox="0 0 24 24" width="${on?72:52}" height="${on?72:52}" fill="${c}" style="${on?"filter:drop-shadow(0 0 12px #ffd45c);animation:tw 1.4s infinite alternate":""}" aria-hidden="true"><path d="M12 2l2.9 6.3 6.9.7-5.1 4.700 1.4 6.800L12 17l-6.1 3.500 1.4-6.8L2.200 9l6.900-.7z"/></svg>
+      <b style="display:block">${e(nameOf(u))}</b><small style="display:block;color:${c}">${on?"بيذاكر "+e(subj(P(u).live.s,u).n)+"، باقي "+Math.ceil((P(u).live.until-Date.now())/6e4)+" د":here?"فاتح الموقع":"مش موجود"}</small>
+      <small style="display:block">${n?"★".repeat(Math.min(n,8))+(n>8?" +"+(n-8):""):"لسه من غير نجوم"}</small>${u===me?"":on?btn("fJoin","ذاكر معاه",u,"pri"):btn("fCall","ناديه",u)}</div>`; };
+  const k=us.filter(live_).length;
+  return `<section class="card wide" style="position:relative;overflow:hidden;background:linear-gradient(160deg,#070a24,#1d1b54 60%,#3b2a78);color:#fff"><style>@keyframes tw{to{opacity:.35}}@media(prefers-reduced-motion:reduce){[style*="tw "]{animation:none!important}}</style>
+    <svg aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">${dots}</svg><div style="position:relative"><h2>${k?k+" بيذاكروا دلوقتي":"السما مستنية أول نجم"}</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px;margin:14px 0">${us.map(star).join("")}</div>
+    <small>كل 25 دقيقة مذاكرة النهارده = نجمة.${best&&weekMin(best)?" بطل الأسبوع: "+e(nameOf(best))+" ("+hrs(weekMin(best))+")":""}</small></div></section>`; }
+const focusS=PAGES.focus;
+PAGES.focus=()=>sky()+focusS();
+/* ── نسخة احتياطية ── */
+const setP=PAGES.settings;
+PAGES.settings=()=>setP()+card("نسخة احتياطية",`<p class="mute">نزّل ملف فيه بياناتك ومهامك وملاحظاتك. خليه في مكان أمين.</p>${btn("backup","نزّل بياناتي","","pri")}`,"","wide");
+Object.assign(ACT,{ fCall:u=>{ if(send("تعالى نذاكر سوا، مستنيك في غرفة التركيز",{},dm(u))) toast("ناديته في الخاص."); },
+  backup:()=>{ const x=document.createElement("a"); x.href=URL.createObjectURL(new Blob([JSON.stringify({profile:P(),data:data[me],notes:notes[me]},null,1)],{type:"application/json"})); x.download="jisr-"+today()+".json"; x.click(); setTimeout(()=>URL.revokeObjectURL(x.href),5000); } });
+/* ── المعلم: أوامر أكثر ── */
+const localRun=aiRun;
+const PG={"ركز":"focus","الخطه":"plan","الخطة":"plan","المنهج":"plan","ملاحظات":"notes","التقويم":"calendar","الشطرنج":"chess","المتجر":"shop","اصدقائي":"friends","الاعدادات":"settings","المهام":"tasks","الشات":"chat"};
+function extra(raw){ const t=toEn(raw), c=nrm(t), sb=subjIn(c); let m;
+  const say=h=>{ aiSay(h); return true; };
+  if(/مساعد[هة]|تقدر تعمل|بتعمل ايه/.test(c)) return say(["أقدر:","ضيف درس الحركة في الفيزياء","خلص المنهج في 30 يوم","عايز أخلص 3 دروس كل يوم","مطلوب مني ايه","أذاكر ايه","خلصت درس أو مهمة + الاسم","امتحان الفيزياء بعد 10 أيام","ضيف مهمة، ملاحظة، تصنيف","سجل ساعة، أو ركز 25 دقيقة","مين بيذاكر، الترتيب","ابعت دعوة شطرنج إلى + الاسم","افتح الخطة"].join("<br>"));
+  if(m=t.match(/(?:ضيف|[أا]ضف)\s+درس\s+(.+)/)){ if(!sb) return say("اكتب اسم المادة، مثلًا: ضيف درس الحركة في الفيزياء"); const name=m[1].replace(/\s+(?:في|ل)\s*(?:مادة\s+)?\S+(?:\s+\S+)?$/,"").trim(); if(can()) itemSet(uid(),{k:"lesson",subj:sb.id,t:name,lv:0,next:""}); return say("✅ ضفت درس "+e(name)+" في "+e(sb.n)); }
+  if(m=c.match(/(\d+|درسين)\s*(?:درس|دروس)?\s*(?:كل|في)\s*(\d+)?\s*(?:يوم|ايام)/)){ if(/درس/.test(c)){ setRate(m[1]==="درسين"?2:+m[1],+m[2]||1); return say("✅ ظبطت الخطة على المعدل ده."); } }
+  if(/منهج|خط[هة]/.test(c)&&(m=c.match(/(\d+)\s*(?:يوم|ايام)/))){ setPlan(+m[1]); return say("✅ وزعت المنهج على "+m[1]+" يوم."); }
+  if(/مطلوب|عليا ايه|علي ايه/.test(c)){ const x=sylDays(), tk=todays().filter(a=>!isDone(a)); return say("دروس النهارده: "+(e(x?.todo.map(l=>l.t).join("، "))||"مفيش")+"<br>مهامك: "+(e(tk.map(a=>a.t).join("، "))||"مفيش")); }
+  if(/اذاكر ايه|ابدا بايه|نصيح[هة]/.test(c)){ const l=sylDays()?.todo[0]||list("lesson").find(a=>!a.lv); return say(l?"ابدأ بدرس "+e(l.t)+" ("+e(subj(l.subj).n)+") 25 دقيقة، وبعدها 5 دقايق راحة.":"ضيف دروسك الأول وأنا أرتبهالك."); }
+  if(m=c.match(/(?:خلصت|انهيت)\s+(درس|مهم[هة])\s+(.+)/)){ const isL=m[1]==="درس", x=list(isL?"lesson":"task").find(a=>nrm(a.t).includes(m[2].trim())&&(isL?!a.lv:!isDone(a))); if(!x) return say("ملقتش حاجة مفتوحة بالاسم ده."); if(isL) ACT.sDone(x.id); else toggleTask(x.id); return say("✅ علّمت على "+e(x.t)+" إنها خلصت."); }
+  if(/امتحان/.test(c)&&/(ضيف|اضف|بعد \d+|بكر)/.test(c)){ const date=dueIn(c), name="امتحان "+(sb?.n||""); if(can()) itemSet(uid(),{k:"exam",t:name,subj:sb?.id||"",date}); return say("✅ ضفت "+e(name)+" يوم "+fmtDay(date)); }
+  if(/مين.*(بيذاكر|اونلاين|فاتح)/.test(c)) return say(Object.keys(users).map(u=>e(nameOf(u))+": "+(live_(u)?"بيذاكر":status_(u))).join("<br>"));
+  if(/ترتيب|متصدر/.test(c)) return say([...Object.keys(users)].sort((x,y)=>earned(y)-earned(x)).map((u,i)=>(i+1)+". "+e(nameOf(u))+": "+earned(u)+" نقطة").join("<br>"));
+  if(/افتح|وديني/.test(c)){ const k=Object.keys(PG).find(w=>c.includes(nrm(w))); if(k){ $("ai").close(); location.hash=PG[k]; return true; } }
+  return false; }
+aiRun=text=>text.split(/[\n،,؛;]+|\s+ثم\s+/).map(x=>x.trim()).filter(Boolean).forEach(x=>{ if(!extra(x)) localRun(x); });
+
 /* ── شريط الحضور ── */
 const bar=document.createElement("div"); bar.id="presence"; $("view").before(bar);
 const ago=t=>{ const d=dayIn(tzOf(me),t), when=d===today()?"النهارده":d===add(today(),-1)?"امبارح":fmtDay(d); return when+" "+clockIn(tzOf(me),t); };
@@ -946,7 +1137,7 @@ function drawBar(){ if(!me) return; document.documentElement.dataset.bg=P().wear
 /* أيام ذاكرتوا فيها انتوا الاتنين ورا بعض */
 function duo(){ const f=friend(); if(!f) return 0; const both=d=>studied(d,me)>=20&&studied(d,f)>=20; let d=today(), n=0; if(!both(d)) d=add(d,-1); while(n<999&&both(d)){ n++; d=add(d,-1); } return n; }
 Object.assign(ACT,{
-  poke:()=>{ if(Date.now()-(ACT.last||0)<30000) return toast("استنى شوية قبل النكزة التانية"); ACT.last=Date.now(); if(send("👋 نكزة! يلا نذاكر")) toast("النكزة وصلت الشات"); },
+  poke:()=>{ if(Date.now()-(ACT.last||0)<30000) return toast("استنى شوية قبل النكزة التانية"); ACT.last=Date.now(); if(send("👋 نكزة! يلا نذاكر",{},dm(friend()))) toast("النكزة وصلت الشات"); },
   chest:()=>{ const id="chest-"+today(); if(!can()||data[me]?.[id]) return; if(studied(today())<20) return toast("ذاكر 20 دقيقة الأول والصندوق يفتح 🔒"); const pts=10+Math.floor(Math.random()*41); itemSet(id,{k:"chest",pts}); party(); toast("مبروك! كسبت "+pts+" نقطة"); }
 });
 const beat=()=>{ if(me&&ready) mySet({online:Date.now(),away:document.hidden}); };
@@ -984,7 +1175,7 @@ const SHOPTABS=[["av","🧑‍🚀","الشخصيات"],["ti","🏷️","ألق�
 const shopPrev=(t,a,b)=>t==="b"?`<div class="pvb" style="--l:${a};--d:${b}"><i></i><i></i><i></i><i></i></div>`:t==="p"?PIECE("k",a,true)+PIECE("n",b,false):t==="ti"?`<span style="font-size:1.05rem">${e(a)}</span>`:`<span>${e(a)||"▫️"}</span>`;
 const sCard=(prev,name,sub,action,cls="",badge="")=>`<div class="sc ${cls}"><div class="sp">${prev}${badge?`<span class="bdg">${badge}</span>`:""}</div><b>${e(name)}</b><span class="mute">${sub}</span>${action}</div>`;
 function shopItems(t){ const w=wallet(); return Object.entries(SHOP[t][1]).map(([k,[n,price,a,b]])=>{ const owned=!price||data[me]?.["buy-"+t+k], on=(P().wear?.[t]||SHOP[t][2])===k;
-  return sCard(shopPrev(t,a,b),n,price?"🪙 "+price:"مجاني",on?"<button disabled>مستخدم ✓</button>":owned?btn("wear","استخدم",t+"|"+k):w>=price?btn("buy","اشتري",t+"|"+k,"pri"):`<button disabled>ناقص ${price-w}</button>`,on?"on":"",price>=500?"⭐ مميز":owned&&price?"✓ مملوك":""); }).join(""); }
+  return sCard(shopPrev(t,a,b),n,price?"🪙 "+price:"مجاني",on?"<button disabled>مستخدم ✓</button>":owned?btn("wear","استخدم",t+"|"+k):w>=price?btn("buy","اشتري",t+"|"+k,"pri"):`<button disabled>ناقص ${price-w}</button>`,on?"on":"",owned&&price?"مملوك":price>=500?"أسطوري":price>=300?"نادر":price?"عادي":""); }).join(""); }
 PAGES.shop=()=>{ const w=wallet(), pet=petOf(), D=data[me]||{}, wide=h=>`<div style="grid-column:1/-1">${h}</div>`; let body="";
   if(shopTab==="ef") body=shopItems("e")+shopItems("fr"); else if(SHOP[shopTab]) body=shopItems(shopTab);
   else if(shopTab==="pets") body=(pet?wide(meter("🐾 "+pet.n+" · "+pet.stage,pet.min+" دقيقة",pet.next?100*pet.min/pet.next:100)):"")+Object.entries(PETS).map(([k,[n,pr,i]])=>{ const owned=D["buy-pet-"+k], on=P().wear?.pet===k; return sCard(`<span>${i}</span>`,n,"🪙 "+pr,on?"<button disabled>معاك ✓</button>":btn("pet",owned?"استخدم":"اشتري",k,owned?"":"pri"),on?"on":"",pr>=800?"⭐ مميز":owned?"✓ مملوك":""); }).join("");
@@ -1005,7 +1196,7 @@ Object.assign(ACT,{
   pet:(k,b)=>{ if(data[me]?.["buy-pet-"+k]||pay(b,PETS[k][1],{from:today()},"buy-pet-"+k)) mySet({wear:{pet:k}}); },
   present:(k,b)=>{ const [n,pr,i]=GIFTS[k]; if(!friend()) return toast("صاحبك لسه ما دخلش"); if(giftLock) return; const gid=uid();
     if(pay(b,pr,{gift:gid,to:friend()},"buy-gift-"+gid)){ giftLock=true; setTimeout(()=>giftLock=false,1500);
-      db.set("inbox/"+gid,{type:"giftpts",from:me,to:friend(),gk:k,name:n,icon:i,pts:pr,at:Date.now()}); send(i+" أرسلت لك هدية: "+n+" ("+pr+" نقطة)"); toast("الهدية وصلت وتحولت النقاط 🎁"); } },
+      db.set("inbox/"+gid,{type:"giftpts",from:me,to:friend(),gk:k,name:n,icon:i,pts:pr,at:Date.now()}); send(i+" أرسلت لك هدية: "+n+" ("+pr+" نقطة)",{},dm(friend())); toast("الهدية وصلت وتحولت النقاط 🎁"); } },
   newReward:()=>ask("مكافأة جديدة",[["t","المكافأة (مثلاً: ساعة لعب)"],["got","سعرها بالنقاط","number","200"]],o=>{ const price=Math.round(+o.got); if(price>0) itemSet("rw-"+uid(),{k:"reward",t:o.t.trim(),price}); }),
   redeem:(id,b)=>{ const r=list("reward").find(x=>x.id===id); if(r&&pay(b,r.price,{r:id})){ party(); toast("استمتع بمكافأتك 🎉"); } }
 });
