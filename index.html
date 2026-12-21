@@ -182,6 +182,13 @@ const PRESETS = {
   own:{n:"منهج مخصص (أكتبه بنفسي)",s:[]}};
 { const SCI=S("sci","العلوم","🔬","#10a37f"), ICT=S("ict","تكنولوجيا المعلومات","💻","#64748b"), SOC=S("soc","الدراسات الاجتماعية","🌍","#b7791f"), REL=S("rel","التربية الدينية","🕌","#0f766e"), ISL=S("isl","التربية الإسلامية","🕌","#0f766e");
   for(const [g,n] of [[5,"خامس"],[6,"سادس"]]){ PRESETS["eg"+g]={n:"مصري · الصف ال"+n+" الابتدائي",s:[AR,EN,MATH,SCI,SOC,REL,ICT]}; PRESETS["ae"+g]={n:"إماراتي · الصف ال"+n+" الابتدائي",s:[AR,EN,MATH,SCI,ISL,SOC,ICT]}; } }
+{ const x=(id,n,i,c="#64748b")=>S(id,n,i,c), SCI=x("sci","العلوم","🔬","#10a37f"), ICT=x("ict","الحاسب وتكنولوجيا المعلومات","💻"), SOC=x("soc","الدراسات الاجتماعية","🌍","#b7791f"), REL=x("rel","التربية الدينية","🕌","#0f766e"), ISL=x("isl","التربية الإسلامية","🕌","#0f766e"), HIS=x("his","التاريخ","🏛️","#b7791f"), ISCI=x("isci","العلوم المتكاملة","🔬","#10a37f"), PHI=x("phil","الفلسفة والمنطق","💭","#8b5cf6"), L2=x("l2","اللغة الأجنبية الثانية","🗣️","#3b82c4"), CS=x("cs","البرمجة وعلوم الحاسب","💻");
+  const add=(k,n,s)=>PRESETS[k]={n,s};
+  ["الأول","الثاني","الثالث"].forEach((n,i)=>add("eg"+(7+i),"مصري · الصف "+n+" الإعدادي",[AR,EN,MATH,SCI,SOC,REL,ICT]));
+  add("eg10","مصري · أولى ثانوي (بكالوريا)",[AR,EN,HIS,MATH,ISCI,PHI,REL,L2,CS]);
+  add("eg11","مصري · تانية ثانوي (بكالوريا، ضيف مادة مسارك)",[AR,EN,HIS,REL]);
+  for(const g of [7,8]) add("ae"+g,"إماراتي · الصف "+g,[AR,EN,MATH,SCI,ISL,SOC,ICT]);
+  for(const g of [9,10,12]) add("ae"+g,"إماراتي · الصف "+g,AE); }
 const PRAYERS = [["fajr","الفجر","🌄"],["dhuhr","الظهر","☀️"],["asr","العصر","🌤️"],["maghrib","المغرب","🌇"],["isha","العشاء","🌙"]];
 const HABITS = [{id:"sabah",n:"أذكار الصباح",i:"🌅"},{id:"masaa",n:"أذكار المساء",i:"🌆"},{id:"quran",n:"ورد القرآن",i:"📖"},{id:"water",n:"شرب مية كفاية",i:"💧"},{id:"sleep",n:"نوم بدري",i:"😴"}];
 const TITLES = ["🌱 مبتدئ","✏️ مجتهد","🔥 مثابر","💪 بطل","🚀 صاروخ","🛡️ فارس","🌟 أسطورة","👑 ملك الجسر"];
@@ -615,10 +622,12 @@ $("file").onchange=async ev=>{ const f=ev.target.files[0]; ev.target.value=""; i
     c.getContext("2d").drawImage(img,0,0,c.width,c.height); let q=.8, url=c.toDataURL("image/jpeg",q); while(url.length>500000&&q>.3) url=c.toDataURL("image/jpeg",q-=.15);
     send("📷 صورة",{img:url}); }catch{ toast("مقدرناش نفتح الصورة دي"); } };
 function line(g,s){ const p=s.p; g.strokeStyle=s.c; g.lineWidth=s.c==="#ffffff"?40:5; g.lineCap=g.lineJoin="round"; g.beginPath(); g.moveTo(p[0],p[1]); g.lineTo(p[0]+.1,p[1]); for(let i=2;i<p.length;i+=2) g.lineTo(p[i],p[i+1]); g.stroke(); }
-function drawBoard(){ const c=$("pad"); if(!c) return; const g=c.getContext("2d"); g.clearRect(0,0,c.width,c.height); board.forEach(s=>line(g,s)); if(stroke) line(g,stroke);
+const pend={};
+function drawBoard(){ const c=$("pad"); if(!c) return; const g=c.getContext("2d"); g.clearRect(0,0,c.width,c.height); board.forEach(s=>line(g,s)); board.forEach(s=>delete pend[s.id]); Object.values(pend).forEach(s=>line(g,s)); if(stroke) line(g,stroke);
   if(c.onpointerdown) return;
   const at=ev=>{ const r=c.getBoundingClientRect(); return [Math.round((ev.clientX-r.left)*c.width/r.width),Math.round((ev.clientY-r.top)*c.height/r.height)]; };
-  const end=()=>{ if(!stroke) return; const s=stroke; stroke=null; if(can()) db.set("board/"+uid(),{...s,u:me,at:Date.now()}); };
+  const end=()=>{ if(!stroke) return; const s=stroke; stroke=null; if(can()){ const id=uid(), d={...s,u:me,at:Date.now()}; pend[id]=d; db.set("board/"+id,d); } };
+  if(stroke) end(); c.onlostpointercapture=end;
   c.onpointerdown=ev=>{ c.setPointerCapture(ev.pointerId); stroke={c:pen,p:at(ev)}; drawBoard(); };
   c.onpointermove=ev=>{ if(!stroke) return; const [x,y]=at(ev), p=stroke.p; if(Math.hypot(x-p.at(-2),y-p.at(-1))<4) return; p.push(x,y); line(g,{c:stroke.c,p:p.slice(-4)}); if(p.length>=1500){ const c_=stroke.c; end(); stroke={c:c_,p:[x,y]}; } };
   c.onpointerup=c.onpointercancel=end; }
@@ -1230,6 +1239,34 @@ navigator.serviceWorker?.getRegistration().then(r=>{ if(r && r.scope===new URL("
 document.documentElement.dataset.theme=store("theme")??(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"");
 try{ db=DEMO?demoDb():await fireDb(); db.start(); }
 catch(err){ console.error(err); status("مقدرناش نحمّل Firebase. اتأكد من النت ومن الإعدادات."); }
+
+/* ── المواد: إضافة وتعديل وحذف ── */
+const setSubs=l=>mySet({subjects:l});
+const subP=PAGES.subjects;
+PAGES.subjects=()=>card("عدّل موادك",subs().map(x=>`<div class="item"><span class="grow">${e(x.i+" "+x.n)}</span>${btn("sbEdit","تعديل",x.id,"ghost")}${btn("sbDel","حذف",x.id,"ghost")}</div>`).join("")+`<p class="mute">تغيير الصف من الإعدادات بيحمّل مواده. والدروس تقدر تلصقها كلها مرة واحدة، كل درس في سطر.</p>`,btn("sbAdd","أضف مادة","","pri"),"wide")+subP();
+Object.assign(ACT,{ sbAdd:()=>ask("مادة جديدة",[["n","اسم المادة"]],o=>o.n.trim()&&setSubs([...subs(),S("x"+uid(),o.n.trim().slice(0,60),"📘","#3b82c4")])),
+  sbEdit:id=>ask("تعديل المادة",[["n","الاسم","text",subj(id).n]],o=>o.n.trim()&&setSubs(subs().map(x=>x.id===id?{...x,n:o.n.trim().slice(0,60)}:x))),
+  sbDel:id=>ask("تحذف "+e(subj(id).n)+"؟ دروسها هتفضل محفوظة.",[],()=>setSubs(subs().filter(x=>x.id!==id)),"احذف") });
+/* ── الهدايا: تختار صاحبها، ورصيدها يوصله ── */
+const present0=ACT.present;
+ACT.present=(k,b)=>ask("الهدية لمين؟",[["u","الصديق","select",Object.keys(users).filter(u=>u!==me).map(u=>[u,nameOf(u)])]],o=>{ const old=store("pal")||""; store("pal",o.u); present0(k,b); store("pal",old); },"ابعت");
+const shopG=PAGES.shop;
+PAGES.shop=()=>{ const got=list("chest").filter(c=>c.from); return card("رصيدك",`<p><b>${wallet()} 🪙</b></p><p class="mute">منهم ${got.reduce((a,c)=>a+c.pts,0)} وصلوك هدايا، وتقدر تشتري بيهم أي حاجة.</p>`,"","wide")+shopG(); };
+const wipe0=ACT.wipe, undo0=ACT.undo, clearPend=()=>Object.keys(pend).forEach(k=>delete pend[k]);
+ACT.wipe=(...a)=>{ clearPend(); wipe0?.(...a); }; ACT.undo=(...a)=>{ clearPend(); undo0?.(...a); };
+/* ── شكل وحركة ── */
+document.head.insertAdjacentHTML("beforeend",`<style>
+#pad{touch-action:none;background:#fff;width:100%}
+.tiles i{width:60px!important;height:60px!important;border-radius:20px!important;transition:transform .25s}
+.tiles i svg{width:32px!important;height:32px!important;stroke-width:1.7;filter:drop-shadow(0 2px 2px #0005)}.tiles i svg path{fill:#ffffff33}
+.tiles a:hover i,.tiles a:active i{transform:rotate(-8deg) scale(1.12)}
+nav svg{transition:transform .25s}nav [aria-current] svg{transform:translateY(-3px) scale(1.18);stroke-width:2.4}
+button{transition:transform .15s,filter .15s}button:active{transform:scale(.94)}
+#view>*{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}#view.still>*{animation:none}
+#view>:nth-child(2){animation-delay:.07s}#view>:nth-child(3){animation-delay:.14s}#view>:nth-child(n+4){animation-delay:.2s}
+.tiles a{animation:pop .45s both}.tiles a:nth-child(2n){animation-delay:.08s}.tiles a:nth-child(3n){animation-delay:.16s}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}@keyframes pop{from{opacity:0;transform:scale(.7)}}
+@media(prefers-reduced-motion:reduce){#view>*,.tiles a{animation:none!important}}</style>`);
 })();
 </script>
 </body>
