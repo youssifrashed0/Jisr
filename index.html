@@ -509,7 +509,7 @@ plan(){ const left=list("lesson").filter(l=>!l.lv), tasks=list("task").filter(x=
   return card("🧭 المخطط الذكي",`<p>عندك <b>${left.length}</b> درس لسه ما ذاكرتهوش. المخطط بيوزّعهم على الأيام لحد ما قبل الامتحان بأسبوعين، ويحطهم في مهامك.</p><p class="mute">تاريخ النهاية: ${fmtDay(end)} (تغيّره من الإعدادات). ضيف دروسك الأول من «موادي».</p><div class="row">${btn("makePlan","وزّعلي الدروس","","pri")}${tasks.length?btn("clearPlan","امسح الخطة"):""}</div>`,"","wide")
   +card("الخطة الجاية",tasks.slice(0,20).map(x=>taskRow(x)).join("")||empty("مفيش خطة لسه."),"","wide"); },
 year(){ const f=friend(); return card("📅 آخر ٦ شهور",heat(me)+`<p class="mute">كل مربع يوم، وكل ما يغمق يبقى اشتغلت أكتر.</p>`,"","wide")+(f?card("📅 "+e(nameOf(f)),heat(f),"","wide"):""); },
-more(){ return `<div class="tiles">${[["board","🎨","السبورة"],["plan","🧭","خطة إنهاء المنهج"],["notes","📝","ملاحظاتي"],["calendar","📅","التقويم"],["missions","🔥","المهمات"],["chess","♟️","الشطرنج"],["shop","🛍️","المتجر"],["schedule","🗓️","جدول الأسبوع"],["year","📅","خريطة السنة"],["subjects","📚","موادي ودروسي"],["exams","📝","امتحاناتي"],["grades","📈","درجاتي"],["cards","🃏","بطاقات المراجعة"],["worship","🕌","الصلاة والعادات"],["bridge","🌉","الجسر"],["badges","🏅","الأوسمة والألقاب"],["settings","⚙️","الإعدادات"]].map(([h,i,n])=>`<a href="#${h}"><i>${i}</i>${n}</a>`).join("")}</div>`; },
+more(){ return `<div class="tiles">${[["board","🎨","السبورة"],["plan","🧭","خطة إنهاء المنهج"],["notes","📝","ملاحظاتي"],["calendar","📅","التقويم"],["missions","🔥","المهمات"],["chess","♟️","الشطرنج"],["shop","🛍️","المتجر"],["schedule","🗓️","جدول الأسبوع"],["year","📅","خريطة السنة"],["subjects","📚","موادي ودروسي"],["exams","📝","امتحاناتي"],["grades","📈","درجاتي"],["cards","🃏","بطاقات المراجعة"],["worship","🕌","الصلاة والعادات"],["bridge","🏎️","سباق السيارات"],["ciphers","🧩","ألغاز الشفرات"],["codes","🎟","الأكواد"],["badges","🏅","الأوسمة والألقاب"],["settings","⚙️","الإعدادات"]].map(([h,i,n])=>`<a href="#${h}"><i>${i}</i>${n}</a>`).join("")}</div>`; },
 subjects(){
   return subs().map(s=>{ const l=list("lesson").filter(x=>x.subj===s.id).sort((a,b)=>a.at-b.at), week=lastDays(7).reduce((a,d)=>a+(dayDoc(d).study?.[s.id]||0),0);
     return card(e(s.i+" "+s.n),meter("التقدم",l.filter(x=>x.lv>0).length+" من "+l.length,l.length?100*l.filter(x=>x.lv>0).length/l.length:0,s.c)+`<p class="mute">ذاكرتها الأسبوع ده ${hrs(week)}</p>`
@@ -577,7 +577,7 @@ function render(force){
   { const pf=$("petFab"), pp=petOf(); pf.hidden=!ready||isChat||document.body.classList.contains("zen"); const k=pp?P().wear.pet:"chick", st=pp?[0,60,600,1200,2400].filter(x=>pp.min>=x).length-1:2, sig=k+st; if(typeof LOOK==="object"&&pf.dataset.sig!==sig){ pf.dataset.sig=sig; pf.innerHTML=petSvg(k,st,false); } }
   if(r==="board") drawBoard();
   const unread=roomList().filter(([r])=>isNew(r)).length, mail=inbox.filter(m=>m.to===me&&m.ans===undefined).length;
-  const navHtml=[["home","M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10","الرئيسية",mail],["tasks","M9 11l3 3 8-9M20 13v7H4V4h11","مهامي"],["focus","M12 8v5l3 2M9 2h6M12 21a8 8 0 100-16 8 8 0 000 16","ركّز"],["friends","M9 11a4 4 0 100-8 4 4 0 000 8M2 21c0-8 14-8 14 0M16 4a4 4 0 010 7M18 15c3 1 4 3 4 6","أصدقائي"],["chat","M21 12a8 8 0 01-12 7l-5 2 1.500-5A8 8 0 1121 12z","الشات",unread],["more","M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z","المزيد"]]
+  const navHtml=[["home","M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10","الرئيسية",mail],["tasks","M9 11l3 3 8-9M20 13v7H4V4h11","مهامي"],["focus","M12 8v5l3 2M9 2h6M12 21a8 8 0 100-16 8 8 0 000 16","ركّز"],["friends","M9 11a4 4 0 100-8 4 4 0 000 8M2 21c0-8 14-8 14 0M16 4a4 4 0 010 7M18 15c3 1 4 3 4 6","أصدقائي"],["chat","M21 12a8 8 0 01-12 7l-5 2 1.500-5A8 8 0 1121 12z","الشات",unread],["worship","M12 3c4 3 6 5 6 8H6c0-3 2-5 6-8zM5 11v10h14V11M10 21v-4a2 2 0 014 0v4","العبادات"],["more","M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z","المزيد"]]
     .map(([k,i,n,c])=>`<a href="#${k}" ${k===r?'aria-current="page"':""}><svg viewBox="0 0 24 24"><path d="${i}"/></svg>${n}${c?`<b>${c}</b>`:""}</a>`).join(""); if(navHtml!==lastNav){ lastNav=navHtml; $("nav").innerHTML=navHtml; }
   drawChat();
   if(window.NodeFilter) iconize($("view"));
@@ -837,7 +837,7 @@ const uci=m=>sqName(m.f)+sqName(m.t)+(m.q||""), uciAlt=m=>m.cs?sqName(m.f)+sqNam
 
 /* ── حالة المباراة: كل لاعب بيكتب نقلاته في بياناته هو بس ── */
 let sel=-1;
-function game(pick){ const all=Object.keys(users).flatMap(u=>list("chess",u).filter(d=>pick?d.gid===pick:d.vs?d.vs.includes(me)&&d.vs.includes(friend()):u===me||d.w===me)); if(!all.length) return null;
+function game(pick){ const all=Object.keys(users).flatMap(u=>list("chess",u).filter(d=>pick?d.gid===pick:d.vs?d.vs.includes(me)&&d.vs.includes(friend()):d.w===friend()||(d.w===me&&(u===me||u===friend())))); if(!all.length) return null;
   const top=all.sort((a,b)=>b.at-a.at||(a.gid<b.gid?1:-1))[0], docs=all.filter(d=>d.gid===top.gid), moves=Object.assign({},...docs.map(d=>d.m||{}));
   let s=startPos(top.sd), last=null, n=0; const seen={}, key=()=>{ const k=s.b.join("")+s.w+s.c+(legal(s).some(m=>m.t===s.ep&&s.b[m.f].toLowerCase()==="p")?s.ep:""); return seen[k]=(seen[k]||0)+1; }; let reps=key();
   while(moves[n]){ const m=legal(s).find(x=>uci(x)===moves[n]||uciAlt(x)===moves[n]); if(!m) break; s=apply(s,m); last=m; n++; reps=Math.max(reps,key()); }
@@ -1141,13 +1141,15 @@ Object.assign(ACT,{ newPass:()=>{ if(DEMO) return toast("غير متاح في و
 const PH=Object.fromEntries("🌉 bridge-at-night,🎨 artist-palette,🧭 compass,📝 memo,📅 tear-off-calendar,🗓 spiral-calendar,🔥 fire,♟ chess-pawn,♞ horse-face,🛍 shopping-bags,📚 books,📈 chart-increasing,🃏 joker,🕌 mosque,🏅 sports-medal,⚙ gear,💬 speech-balloon,✅ check-mark-button,⭐ star,🌟 glowing-star,🏆 trophy,⏱ stopwatch,🎯 bullseye,📷 camera,🎤 microphone,🔔 bell,🎁 wrapped-gift,🐾 paw-prints,📤 outbox-tray,🗑 wastebasket,🧽 sponge,🧑‍🚀 astronaut,🏷 label,🎉 party-popper,🛡 shield,🌌 milky-way,⚡ high-voltage,👑 crown,🚀 rocket,💎 gem-stone,🦁 lion,🐈 cat,🐱 cat-face,🐶 dog-face,🐕 dog,🦅 eagle,🦉 owl,🐇 rabbit,🐎 horse,🤖 robot,🌸 cherry-blossom,🎈 balloon,🪙 coin,💙 blue-heart,❄ snowflake,⚽ soccer-ball,🍕 pizza,📘 blue-book,🎖 military-medal,🧃 beverage-box,🌲 evergreen-tree,🌇 sunset,🌈 rainbow,🧮 abacus,🌅 sunrise,📖 open-book,🌠 shooting-star,🦊 fox,🐼 panda,🦸 superhero,🦄 unicorn,🦈 shark,🐢 turtle,🟡 yellow-circle,🐪 camel".split(",").map(x=>x.split(" ")));
 Object.assign(PH,{"🌧":"cloud-with-rain","🌊":"water-wave","🌙":"crescent-moon"});
 Object.assign(PH,{"🥋":"ninja","🐯":"tiger-face","🧙":"mage","🐉":"dragon","💠":"diamond-with-a-dot","🟢":"green-circle","⚪":"white-circle"});
+Object.assign(PH,{"🧩":"puzzle-piece","🎟":"admission-tickets","🏎":"racing-car","💎":"gem-stone","🏁":"chequered-flag","🌅":"sunrise","📿":"prayer-beads"});
 const emojiRe=new RegExp("("+Object.keys(PH).join("|")+")\\uFE0F?","gu");
 const ph=(n,c="")=>`<img class="ei" src="https://api.iconify.design/fluent-emoji/${n}.svg" alt="${c}" onerror="if(this.dataset.r){this.replaceWith(this.alt)}else{this.dataset.r=1;this.src=this.src.replace('fluent-emoji','noto')}">`;
 const LU=Object.fromEntries("bridge-at-night:waypoints,artist-palette:palette,compass:compass,memo:notebook-pen,tear-off-calendar:calendar,spiral-calendar:calendar-days,fire:flame,chess-pawn:swords,shopping-bags:shopping-bag,books:library,chart-increasing:trending-up,joker:layers,mosque:moon-star,sports-medal:medal,gear:settings,speech-balloon:message-circle,check-mark-button:circle-check,star:star,glowing-star:sparkles,trophy:trophy,stopwatch:timer,bullseye:target,camera:camera,microphone:mic,bell:bell,wrapped-gift:gift,paw-prints:paw-print,outbox-tray:upload,wastebasket:trash-2,sponge:eraser,astronaut:user-round,label:tag,party-popper:party-popper,shield:shield,milky-way:moon,high-voltage:zap,crown:crown,rocket:rocket,gem-stone:gem,cloud-with-rain:cloud-rain,water-wave:waves,crescent-moon:moon,house:house,busts-in-silhouette:users-round,card-index-dividers:layout-grid".split(",").map(x=>x.split(":")));
+Object.assign(LU,{"puzzle-piece":"puzzle","admission-tickets":"ticket","racing-car":"car","gem-stone":"gem","chequered-flag":"flag","sunrise":"sunrise"});
 const ui=(n,c)=>LU[n]?`<span class="ei lu" style="--u:url(https://api.iconify.design/lucide/${LU[n]}.svg)" aria-hidden="true"></span>`:ph(n,c);
 function iconize(root){ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), found=[]; while(w.nextNode()){ const n=w.currentNode, el=n.parentElement; emojiRe.lastIndex=0; if(el.closest("h1,h2,h3,button,.tiles i,.sp,.face")&&!el.closest("option,textarea,#msgs,.ei,.chessb")&&emojiRe.test(n.data)) found.push(n); }
   found.forEach(n=>{ const t=document.createElement("template"); t.innerHTML=e(n.data).replace(emojiRe,(m,k)=>n.parentElement.closest(".sp,.face")?ph(PH[k],k):ui(PH[k],k)); n.replaceWith(t.content); });
-  const NAV={home:"house",tasks:"check-mark-button",focus:"stopwatch",friends:"busts-in-silhouette",chat:"speech-balloon",more:"card-index-dividers"};
+  const NAV={home:"house",tasks:"check-mark-button",focus:"stopwatch",friends:"busts-in-silhouette",chat:"speech-balloon",more:"card-index-dividers",worship:"mosque"};
   document.querySelectorAll('nav a[href^="#"] svg').forEach(x=>{ const n=NAV[x.closest("a").getAttribute("href").slice(1)]; if(n) x.outerHTML=ui(n,""); }); }
 const face=u=>`<span class="face ${P(u).wear?.fr||""}">${e(av(u))}</span>`;
 const tags=u=>e([worn("e",u)[2],ttlOf(u),worn("ti",u)[2],petOf(u)?.face].filter(Boolean).join(" "));
@@ -1378,7 +1380,150 @@ const GRAD=[["#7c5cff","#3b1fb0"],["#12b886","#066a52"],["#f59f00","#b8590a"],["
 document.head.insertAdjacentHTML("beforeend",`<style>${GRAD.map(([a,b],i)=>`.tiles a:nth-child(6n+${i+1})>i{background:linear-gradient(145deg,${a},${b})!important;border:1px solid #ffffff40!important;box-shadow:0 10px 24px ${a}66,inset 0 1px 0 #ffffff66!important}`).join("")}
 .tiles a>i{width:76px!important;height:76px!important;border-radius:24px!important;display:grid!important;place-items:center}.tiles a>i .ei.lu{width:40px!important;height:40px!important;background:#fff!important;filter:none}
 #petFab{padding:2px;overflow:hidden}#petFab svg{width:100%;height:100%;display:block}</style>`);
+;(()=>{
+const P=[["سهل 1", "شفرة قيصر (إزاحة 3)", "NQRZOHGJH", 30, 2102369355, 1298385030], ["سهل 2", "شفرة أتباش", "KZGRVMXV", 60, 438479046, 4137987705], ["سهل 3", "شفرة الاستبدال (استخدم الجدول)", "LXEETLL", 100, 3349793328, 425833508], ["متوسط 1", "شفرة مورس", ".-.. .. -... .-. .- .-. -.--", 300, 99372528, 643939486], ["متوسط 2", "شفرة برايل", "⠎⠉⠊⠑⠝⠉⠑", 400, 209827613, 2604706895], ["متوسط 3", "أرقام ثنائية (A=1)", "00110 01111 00011 10101 10011", 500, 3194387891, 600077261], ["صعب 1", "شفرة بيكون (26 حرفاً: A=AAAAA حتى Z=BBAAB)", "BABBA ABAAA BAABA AAABB ABBBA ABBAA", 800, 4259582950, 2506197356], ["صعب 2", "فيجنير (المفتاح: JISR)", "MQKTRXDZWM", 900, 1899562959, 597116745], ["صعب 3", "سياج السكة (3 قضبان)", "PEAESVRNEREC", 1000, 3266961230, 3037564126]];
+const H=s=>{let x=2166136261;for(const c of s)x=Math.imul(x^c.charCodeAt(0),16777619)>>>0;return x};
+const code=(w,i)=>"JSR-"+H(w+"|jisr"+i).toString(36).toUpperCase(), found={};
+const table=()=>{const A="ABCDEFGHIJKLMNOPQRSTUVWXYZ",K="QWERTYUIOPASDFGHJKLZXCVBNM";return `<svg viewBox="0 0 260 120" style="width:100%;direction:ltr" fill="currentColor" font-size="12" text-anchor="middle" role="img" aria-label="جدول الاستبدال">${[...A].map((c,i)=>{const x=10+(i%13)*20,y=i<13?0:60;return `<text x="${x}" y="${y+18}">${c}</text><text x="${x}" y="${y+32}">↓</text><text x="${x}" y="${y+48}" font-weight="bold">${K[i]}</text>`}).join("")}</svg>`};
+PAGES.ciphers=()=>card("🧩 ألغاز فك الشفرات",`<p>الإجابة كلمة إنجليزية واحدة. حل بأي ترتيب، وانسخ الكود إلى <a href="#codes">صفحة الأكواد</a>.</p>`)+P.map(([n,t,c,r,a],i)=>card(`${n} · ${r} 🪙`,`<p>${t}</p><p dir="ltr" style="font:700 20px monospace;overflow-wrap:anywhere">${c}</p>${i===2?table():""}`+(data[me]?.["code-"+i]?`<p>✅ استلمت المكافأة</p>`:found[i]?`<p>الكود السري: <b dir="ltr" style="user-select:all">${found[i]}</b></p>`:`<div class="row"><input id="cz${i}" dir="ltr" autocomplete="off" placeholder="الإجابة">${btn("cipher","تحقق",i,"pri")}</div>`))).join("");
+PAGES.codes=()=>card("🎟 أكواد المكافآت",`<div class="row"><input id="codeIn" dir="ltr" autocomplete="off" placeholder="JSR-XXXXXX">${btn("redeem","استبدال","","pri")}</div><p>الأكواد تظهر عند حل <a href="#ciphers">ألغاز الشفرات</a>.</p>`);
+Object.assign(ACT,{
+cipher:v=>{const w=document.getElementById("cz"+v).value.trim().toUpperCase();if(H(w)!==P[v][4])return toast("إجابة غير صحيحة، حاول تاني");found[v]=code(w,+v);render(true)},
+redeem:()=>{if(!can())return;const el=document.getElementById("codeIn"),i=P.findIndex(p=>p[5]===H(el.value.trim().toUpperCase()));if(i<0)return toast("الكود غير صحيح");if(data[me]?.["code-"+i])return toast("استخدمت الكود ده قبل كده");itemSet("code-"+i,{k:"chest",pts:P[i][3],at:Date.now()});el.value="";toast("🎉 اتضاف "+P[i][3]+" لرصيدك")}});
+
+/* حذف رسائل أول أمس وما قبلها */
+const gone=new Set();
+setInterval(()=>{if(!ready)return;const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-1);
+const old=chat.filter(m=>+m.at&&+m.at<d.getTime());if(!old.length)return;
+old.forEach(m=>{if(m.u===me&&m.id&&!gone.has(m.id)){gone.add(m.id);db.remove(mPath(m.id))}});
+chat=chat.filter(m=>!old.includes(m));render()},5000);
+})();
+;(()=>{
+const day=(d,n)=>new Date(Date.parse(d+"T12:00Z")+n*864e5).toISOString().slice(0,10);
+/* سباق السيارات: أسبوع من السبت للجمعة */
+const TEAMS=[["الفريق الأول","#e03131",[["حازم","hazem"],["يوسف","youssef","yousef","yusuf"]]],["الفريق الثاني","#1c7ed6",[["أحمد","احمد","ahmed","ahmad"],["عمر","omar","omer"]]]];
+const norm=x=>x.trim().toLowerCase().replace(/[أإآ]/g,"ا");
+const find=al=>Object.keys(users).find(u=>al.some(a=>norm(nameOf(u)).split(/\s+/)[0]===norm(a)));
+const friOf=d=>day(d,(5-new Date(d+"T12:00Z").getUTCDay()+7)%7);
+const hours=(ids,fri)=>{let m=0;for(const u of ids)if(u)for(let i=0;i<7;i++)m+=studied(day(fri,-i),u);return m/60};
+const race=fri=>TEAMS.map(([n,c,mem])=>{const ids=mem.map(find);return{n,c,ids,names:mem.map(a=>a[0]),h:hours(ids,fri)}});
+PAGES.bridge=()=>{const fri=friOf(today()),T=race(fri),last=race(day(fri,-7)),miss=T.flatMap(t=>t.names.filter((n,i)=>!t.ids[i]));
+const car=(c,x,y)=>`<g transform="translate(${x},${y})"><path d="M-22 6v-8l8-2 7-8h14l8 8 9 3v7z" fill="${c}"/><circle cx="-12" cy="7" r="6" fill="#111"/><circle cx="13" cy="7" r="6" fill="#111"/></g>`;
+const left=Math.round((Date.parse(fri)-Date.parse(today()))/864e5), lead=T[0].h===T[1].h?"تعادل":T[T[0].h>T[1].h?0:1].n+" متقدم بـ "+Math.abs(T[0].h-T[1].h).toFixed(1)+" ساعة";
+const road=`<svg viewBox="0 0 340 190" style="width:100%;direction:ltr;background:#2f9e44;border-radius:18px">${T.map((t,i)=>`<rect x="0" y="${20+i*80}" width="340" height="70" fill="#343a40"/><path d="M0 ${55+i*80}H340" stroke="#fff" stroke-width="3" stroke-dasharray="16 14"/>${Array.from({length:14},(_,j)=>`<rect x="${312+(j%2)*7}" y="${20+i*80+j*5}" width="7" height="5" fill="#fff"/>`).join("")}${car(t.c,30+(t.h%30)/30*265,55+i*80)}<text x="6" y="${34+i*80}" fill="#fff" font-size="11">${i+1} · LAP ${Math.floor(t.h/30)+1}</text>`).join("")}</svg>`;
+return card("🏎️ سباق الأسبوع",`<p><b>${lead}</b> · ${left?"باقي "+left+" يوم على الجمعة":"النهارده آخر يوم!"}</p>`+road+`<p>اللفة = 30 ساعة. كل عضو في الفريق الفايز ياخد 1000 🪙.</p>`,"","wide")+T.map(t=>card(`<span style="color:${t.c}">●</span> ${t.n}`,`<p><b>${t.h.toFixed(1)}</b> ساعة · ${Math.floor(t.h/30)} لفة كاملة</p><progress max="30" value="${t.h%30}" style="width:100%;accent-color:${t.c}"></progress>`+t.names.map((n,i)=>`<div class="item"><span class="grow">${n}</span><span>${t.ids[i]?hours([t.ids[i]],fri).toFixed(1)+" س":"⚠️ مفيش حساب"}</span></div>`).join(""))).join("")+card("🏁 الأسبوع اللي فات",`<p>${last[0].h===last[1].h?"تعادل أو مفيش ساعات":"الفايز: "+last[last[0].h>last[1].h?0:1].n}</p>`)};
+/* الأذكار */
+const Z={m:["أذكار الصباح",[["أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ. رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَذَا الْيَوْمِ وَخَيْرَ مَا بَعْدَهُ، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَذَا الْيَوْمِ وَشَرِّ مَا بَعْدَهُ، رَبِّ أَعُوذُ بِكَ مِنَ الْكَسَلِ وَسُوءِ الْكِبَرِ، رَبِّ أَعُوذُ بِكَ مِنْ عَذَابٍ فِي النَّارِ وَعَذَابٍ فِي الْقَبْرِ",1,"مسلم 2723"]]],e:["أذكار المساء",[["أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ. رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَذِهِ اللَّيْلَةِ وَخَيْرَ مَا بَعْدَهَا، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَذِهِ اللَّيْلَةِ وَشَرِّ مَا بَعْدَهَا، رَبِّ أَعُوذُ بِكَ مِنَ الْكَسَلِ وَسُوءِ الْكِبَرِ، رَبِّ أَعُوذُ بِكَ مِنْ عَذَابٍ فِي النَّارِ وَعَذَابٍ فِي الْقَبْرِ",1,"مسلم 2723"],["أَعُوذُ بِكَلِمَاتِ اللهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ",1,"مسلم 2709"]]]};
+const both=[["سيد الاستغفار: اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ لَكَ بِذَنْبِي، فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ",1,"البخاري 6306"],["سُبْحَانَ اللهِ وَبِحَمْدِهِ",100,"مسلم 2692"]];
+Z.m[1].push(...both,["سُبْحَانَ اللهِ وَبِحَمْدِهِ، عَدَدَ خَلْقِهِ وَرِضَا نَفْسِهِ وَزِنَةَ عَرْشِهِ وَمِدَادَ كَلِمَاتِهِ",3,"مسلم 2726"],["لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",100,"البخاري 3293، مسلم 2691"]);Z.e[1].push(...both);
+const cnt={};
+const zpage=k=>()=>{const[t,l]=Z[k],d=today();return card(t,`<p><a href="#worship">رجوع للعبادات</a></p>`+(data[me]?.[`azkar-${d}-${k}`]?"<p>✅ أتممتها النهارده</p>":""))+l.map(([x,n,src],i)=>{const c=cnt[d+k+i]||0;return card("",`<p style="font-size:21px;line-height:2.1">${x}</p><p>${src}</p>`+btn("zikr",c>=n?"✓ تم":`${c} / ${n}`,k+i,"pri"))}).join("")};
+PAGES.azkarm=zpage("m");PAGES.azkare=zpage("e");
+let extra=0,timer;
+const salKey=()=>"salawat-"+today(), sal=()=>(data[me]?.[salKey()]?.n||0)+extra;
+/* الأوسمة */
+const run=ds=>{let best=0,c=0,p="";for(const d of ds.sort()){c=d===day(p||d,p?1:0)&&p?c+1:1;p=d;best=Math.max(best,c)}return best};
+const pr=()=>run(Object.keys(data[me]||{}).filter(k=>k.startsWith("day-")&&["fajr","dhuhr","asr","maghrib","isha"].every(p=>data[me][k].p?.[p])).map(k=>k.slice(4)));
+const az=()=>run(Object.keys(data[me]||{}).filter(k=>/^azkar-.*-m$/.test(k)&&data[me][k.slice(0,-1)+"e"]).map(k=>k.slice(6,16)));
+const fri=()=>Math.max(0,...Object.entries(data[me]||{}).filter(([k])=>k.startsWith("salawat-")&&new Date(k.slice(8)+"T12:00Z").getUTCDay()===5).map(([,v])=>v.n));
+const W=[["p7","ذهبي","أسبوع صلوات كاملة",pr,7],["p30","أسطوري","30 يوم صلوات",pr,30],["p50","Icon","المحافظة على الصلوات: 50 يوم متتالي",pr,50],["z7","ذهبي","7 أيام أذكار صباح ومساء",az,7],["z40","أسطوري","40 يوم أذكار",az,40],["f1","ذهبي","1000 صلاة على النبي ﷺ في جمعة",fri,1000],["f10","Icon","10,000 صلاة على النبي ﷺ في يوم الجمعة",fri,10000]];
+const wcard=()=>card("🏅 أوسمة العبادات",W.map(([id,r,n,fn,g])=>{const got=data[me]?.["ach-w-"+id];return `<div class="item" style="${r==="Icon"?"border:2px solid #22d3ee;box-shadow:0 0 14px #22d3ee88":""}"><span class="grow">${got?"✅":"🔒"} ${n}<br><small>${r==="Icon"?"💎 Icon (أيقوني)":r} · ${got?g:Math.min(fn(),g)}/${g}</small></span></div>`}).join(""));
+const oldW=PAGES.worship, oldB=PAGES.badges;
+PAGES.worship=()=>card("📿 أذكار الصباح والمساء",`<div class="row"><a href="#azkarm">🌅 أذكار الصباح</a><a href="#azkare">🌙 أذكار المساء</a></div>`)+card("ﷺ الصلاة على النبي",`<p>اللهم صل وسلم على نبينا محمد</p><p>النهارده: <b>${sal()}</b></p>${btn("salawat","صلِّ على النبي ﷺ","","pri")}`)+oldW()+wcard();
+if(oldB)PAGES.badges=()=>wcard()+oldB();
+Object.assign(ACT,{
+zikr:v=>{const k=v[0],i=+v.slice(1),d=today(),key=d+k+i,l=Z[k][1];cnt[key]=Math.min((cnt[key]||0)+1,l[i][1]);if(l.every((z,j)=>(cnt[d+k+j]||0)>=z[1])&&!data[me]?.[`azkar-${d}-${k}`])itemSet(`azkar-${d}-${k}`,{k:"azkar"});render(true)},
+salawat:()=>{if(!can())return;extra++;render(true);clearTimeout(timer);timer=setTimeout(save,1500)}});
+function save(){if(!extra)return;const n=sal();extra=0;itemSet(salKey(),{k:"salawat",n});render(true)}
+addEventListener("pagehide",save);addEventListener("visibilitychange",save);
+const done=new Set();
+const once=(id,d,msg)=>{if(!data[me][id]&&!done.has(id)){done.add(id);itemSet(id,d);toast(msg)}};
+setInterval(()=>{if(!ready||!data[me])return;
+W.forEach(([id,,n,fn,g])=>{if(fn()>=g)once("ach-w-"+id,{k:"ach",at:Date.now(),n},"🏅 وسام جديد: "+n)});
+const f=day(friOf(today()),-7),T=race(f);
+if(T.every(t=>t.ids.every(u=>u&&data[u]))&&T[0].h!==T[1].h){const w=T[T[0].h>T[1].h?0:1];if(w.ids.includes(me))once("race-"+f,{k:"chest",pts:1000,at:Date.now()},"🏆 فريقك كسب السباق! +1000")}},6000);
+})();
+;(()=>{
+/* الهدايا: شراء ثم إرسال */
+const sent=new Set(), mine=()=>Object.entries(data[me]||{}).filter(([id,v])=>id.startsWith("buy-gift-")&&v.gk&&!v.to&&!sent.has(id));
+ACT.present=(k,b)=>{const pr=GIFTS[k][1],gid=uid();if(pay(b,pr,{gk:k},"buy-gift-"+gid)){toast("الهدية اتحفظت في «هداياي»، ابعتها وقت ما تحب");render(true)}};
+ACT.sendPresent=id=>{const it=data[me]?.[id],f=friend();if(!can()||!it||it.to||sent.has(id))return;if(!f)return toast("صاحبك لسه ما دخلش");const[n,pr,i]=GIFTS[it.gk],gid=id.slice(9);sent.add(id);
+itemSet(id,{...it,to:f,gift:gid});db.set("inbox/"+gid,{type:"giftpts",from:me,to:f,gk:it.gk,name:n,icon:i,pts:pr,at:Date.now()});send(i+" أرسلت لك هدية: "+n+" ("+pr+" نقطة)",{},dm(f));toast("الهدية وصلت 🎁");render(true)};
+const shop=PAGES.shop;
+PAGES.shop=()=>{const l=mine();return (l.length?card("🎁 هداياي (جاهزة للإرسال)",l.map(([id,v])=>{const[n,pr,i]=GIFTS[v.gk];return `<div class="item"><span class="grow">${i} ${n} · ${pr} 🪙</span>${btn("sendPresent",friend()?"ابعتها لـ "+e(nameOf(friend())):"ابعتها",id,"pri")}</div>`}).join(""),"","wide"):"")+shop().replace(/ابعت لصاحبك/g,"اشتري الهدية")};
+/* مزامنة خطة المنهج مع مهامي */
+setInterval(()=>{if(!ready||!data[me])return;const les=list("lesson");if(!les.length)return;
+list("task").filter(t=>t.id.startsWith("plan-")&&!t.doneOn).forEach(t=>{const l=les.find(x=>x.id===t.lesson);if(l&&t.t!=="ذاكر: "+l.t){const{id,...d}=t;itemSet(id,{...d,t:"ذاكر: "+l.t,subj:l.subj})}})},5000);
+/* إذن الإشعارات عند أول ضغطة في الشات */
+document.getElementById("chatBox").addEventListener("click",()=>{if(window.Notification&&Notification.permission==="default")Notification.requestPermission()});
+})();
+;(()=>{
+let pieces=0,open=null,pick=null,cfg={min:10,v:"std",col:"rnd"},sel=-1,heard="",promo="q",sure="";
+const friends=()=>Object.keys(users).filter(u=>u!==me).slice(0,4);
+const docs=()=>[me,...friends()].flatMap(u=>list("match",u).map(d=>({...d,by:u}))).filter(d=>d.id);
+function matches(){const g={};docs().forEach(d=>(g[d.gid]??=[]).push(d));
+return Object.values(g).map(l=>{const h=l.find(d=>d.vs);if(!h||!h.vs.includes(me))return null;
+const mine=l.filter(d=>h.vs.includes(d.by)),acc=mine.find(d=>d.acc)?.acc,W=h.w,B=h.vs.find(u=>u!==W);
+let p=startPos(h.sd),n=0,last=null,prev=acc,t=[h.min*6e4,h.min*6e4],flag=null;const seen={},key=()=>{const k=p.b.join("")+p.w+p.c+p.ep;return seen[k]=(seen[k]||0)+1};let reps=key();
+while(acc){const by=p.w?W:B,v=mine.find(d=>d.by===by)?.m?.[n];if(!v)break;const[x,at]=v.split("@"),m=legal(p).find(q=>uci(q)===x||uciAlt(q)===x);if(!m)break;
+const side=p.w?0:1;if(h.min){t[side]-=Math.max(0,at-prev);if(t[side]<=0){flag=side;break}}prev=+at;p=apply(p,m);last=m;n++;reps=Math.max(reps,key())}
+const side=p.w?0:1;if(acc&&h.min&&flag===null&&legal(p).length&&reps<3&&p.half<100){const rest=t[side]-(Date.now()-prev);t[side]=Math.max(0,rest);if(rest<=0)flag=side}
+const res=mine.find(d=>d.resign);let over="",win=null;
+if(!legal(p).length){over=inCheck(p)?"كش مات":"تعادل";if(inCheck(p))win=p.w?B:W}else if(reps>=3||p.half>=100||!p.b.some(c=>!".kK".includes(c)))over="تعادل";
+else if(flag!==null){over="الوقت خلص";win=flag?W:B}else if(res){over=acc?"استسلام":"الدعوة اتلغت";win=acc?(res.by===W?B:W):null}
+return{...h,acc,W,B,p,n,last,t,over,win,op:h.vs.find(u=>u!==me)}}).filter(Boolean).sort((a,b)=>b.at-a.at)}
+const save=(g,d)=>itemSet("match-"+g.gid,{k:"match",gid:g.gid,...d});
+const clock=ms=>Math.floor(ms/6e4)+":"+String(Math.floor(ms/1e3)%60).padStart(2,"0");
+let ac;function sound(kind){if(!sfxOn)return;ac??=new AudioContext();ac.resume();
+const knock=(when,f,vol)=>{const len=ac.sampleRate*.09,buf=ac.createBuffer(1,len,ac.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++){const x=i/ac.sampleRate;d[i]=(Math.random()*2-1)*Math.exp(-x*220)*.6+Math.sin(2*Math.PI*f*x)*Math.exp(-x*60)*.7}const src=ac.createBufferSource(),gn=ac.createGain();src.buffer=buf;gn.gain.value=vol;src.connect(gn).connect(ac.destination);src.start(ac.currentTime+when)};
+knock(0,190,.8);if(kind==="cap")knock(.06,130,1);if(kind==="check"){knock(.1,520,.6);knock(.2,660,.6)}if(kind==="end"){knock(.15,260,.7);knock(.32,200,.7);knock(.5,130,.9)}}
+function board(g){const flip=g.B===me,p=g.p,turn=p.w?g.W:g.B,ok=g.acc&&!g.over&&turn===me,to=ok&&sel>=0?legal(p).filter(m=>m.f===sel).flatMap(m=>m.cs?[m.t,ktOf(m)]:[m.t]):[];
+return `<div style="display:grid;grid-template-columns:repeat(8,1fr);direction:ltr;max-width:460px;width:100%;margin:auto">${Array.from({length:64},(_,j)=>{const i=flip?63-j:j,c=p.b[i],w=c===c.toUpperCase();return `<button type="button" data-a="mSq" data-v="${i}" aria-label="${sqName(i)} ${c}" style="aspect-ratio:1;padding:0;margin:0;min-width:0;min-height:0;border:0;border-radius:0;background:${sel===i?"#f6f669":g.last&&(g.last.f===i||g.last.t===i)?"#cdd26a":(i+(i>>3))%2?"#b58863":"#f0d9b5"};${to.includes(i)?"box-shadow:inset 0 0 0 4px #2f9e44":""}">${c==="."?"":PIECE(c,w?"#fff":"#222",w)}</button>`}).join("")}</div>`}
+PAGES.chess=()=>{const all=matches(),g=all.find(x=>x.gid===open);
+if(g){const turn=g.p.w?g.W:g.B,line=u=>`<div class="row between"><b>${u===me?"أنا":e(nameOf(u))} ${u===g.W?"⚪":"⚫"}</b><b dir="ltr">${g.min?clock(g.t[u===g.W?0:1]):"∞"}</b></div>`;
+return card(g.sd===518?"♟️ شطرنج":"♟️ شطرنج 960",`<p><b>${g.over?g.over+(g.win?" · الفايز "+e(nameOf(g.win)):""):!g.acc?"⏳ مستنيين "+e(nameOf(g.op))+" يقبل الدعوة":turn===me?"دورك"+(inCheck(g.p)?" · كش!":""):"دور "+e(nameOf(turn))}</b></p>`+line(g.op)+board(g)+line(me)+`<div class="row">الترقية: ${["q","r","b","n"].map((x,i)=>btn("mPromo",["وزير","طابية","فيل","حصان"][i],x,promo===x?"pri":"")).join("")}</div><div class="row">${btn("mBack","رجوع")}${!g.over?(!g.acc&&g.host!==me?btn("mAccept","اقبل الدعوة",g.gid,"pri"):btn("mResign",sure===g.gid?"متأكد؟":g.acc?"استسلام":"إلغاء الدعوة",g.gid)):""}</div>`,"","wide")}
+if(pick){const opt=(k,v,l)=>btn("mCfg",l,k+":"+v,String(cfg[k])===String(v)?"pri":"");return card("إعدادات المباراة مع "+e(nameOf(pick)),`<p>الوقت لكل لاعب</p><div class="row">${[3,5,10,30,0].map(v=>opt("min",v,v?v+" د":"بدون وقت")).join("")}</div><p>النوع</p><div class="row">${opt("v","std","Chess")}${opt("v","960","Chess960")}</div><p>لونك</p><div class="row">${opt("col","w","أبيض")}${opt("col","b","أسود")}${opt("col","rnd","عشوائي")}</div><div class="row">${btn("mInvite","ابعت الدعوة","","pri")}${btn("mBack","رجوع")}</div>`,"","wide")}
+return card("♟️ اختار صاحبك",friends().map(f=>{const d=all.filter(x=>x.op===f&&x.acc&&x.over),w=d.filter(x=>x.win===me).length,l=d.filter(x=>x.win===f).length;return `<div class="item"><span class="grow">${e(nameOf(f))}<br><small>فوزي ${w} · فوزه ${l} · تعادل ${d.length-w-l} · نقاطي ${w+(d.length-w-l)/2}</small></span>${btn("mPick","تحدّي",f,"pri")}</div>`}).join("")||"<p>لسه مفيش أصحاب مسجلين.</p>","","wide")+card("مبارياتي",all.filter(x=>!x.over).map(x=>`<div class="item"><span class="grow">${e(nameOf(x.op))} · ${x.acc?"شغالة":"مستنية القبول"}</span>${btn("mOpen","افتح",x.gid)}</div>`).join("")||"<p>مفيش مباريات مفتوحة.</p>","","wide")};
+const find=id=>matches().find(x=>x.gid===id);
+Object.assign(ACT,{mPick:f=>{pick=f;render(true)},mCfg:v=>{const[k,x]=v.split(":");cfg[k]=k==="min"?+x:x;render(true)},mBack:()=>{open=pick=null;sel=-1;render(true)},
+mInvite:()=>{if(!can()||!pick)return;if(list("match").filter(d=>d.host===me&&dayIn(tzOf(me),d.at)===today()).length>=CHESS_MAX)return toast("وصلت لحد مباريات النهارده");
+const gid=uid(),w=cfg.col==="w"||(cfg.col==="rnd"&&Math.random()<.5)?me:pick,sd=cfg.v==="960"?Math.floor(Math.random()*960):518;
+save({gid},{vs:[me,pick],host:me,w,sd,min:cfg.min,at:Date.now()});send("♟️ دعوة "+(cfg.v==="960"?"Chess960":"شطرنج")+" · "+(cfg.min?cfg.min+" دقيقة":"بدون وقت"),{chess:gid},dm(pick));open=gid;pick=null;render(true)},
+mOpen:id=>{open=id;sel=-1;render(true)},
+mAccept:id=>{const g=find(id);if(!can()||!g)return toast("الدعوة لسه بتتحمل");if(!g.over&&!g.acc&&g.host!==me)save(g,{acc:Date.now()});open=id;pick=null;location.hash="chess";render(true)},
+mResign:(id,b)=>{if(sure!==id){sure=id;render(true);return}sure="";const g=find(id);if(g&&!g.over)save(g,{resign:true});render(true)},
+mPromo:x=>{promo=x;render(true)},mSq:v=>{const g=find(open),i=+v;if(!g||!g.acc||g.over||(g.p.w?g.W:g.B)!==me)return;const ms=legal(g.p).filter(m=>m.f===sel&&(m.t===i||(m.cs&&ktOf(m)===i)));
+if(!ms.length){const c=g.p.b[i];sel=c!=="."&&(c===c.toUpperCase())===g.p.w?i:-1;return render(true)}
+const m=ms.find(x=>!x.q||x.q.toLowerCase()===promo)||ms[0];save(g,{m:{[g.n]:uci(m)+"@"+Date.now()}});sel=-1;render(true)}});
+setInterval(()=>{if(!ready||route()!=="chess"||!open)return;const g=find(open);if(!g)return;const k=g.gid+g.n+g.over;
+if(heard.startsWith(g.gid)&&heard!==k)sound(g.over?"end":inCheck(g.p)?"check":g.p.b.filter(c=>c!==".").length<pieces?"cap":"move");
+heard=k;pieces=g.p.b.filter(c=>c!==".").length;render()},400);
+/* زر القبول داخل رسالة الدعوة */
+new MutationObserver(()=>chat.filter(m=>m.chess&&m.u!==me).forEach(m=>{const el=document.querySelector(`#chatBox .msg[data-v="${m.id}"]`);if(el&&!el.querySelector("[data-a=mAccept]"))el.insertAdjacentHTML("beforeend",btn("mAccept","♟️ اقبل وادخل المباراة",m.chess,"pri"))})).observe(document.getElementById("chatBox"),{childList:true,subtree:true});
+})();
+;(()=>{
+/* قائمة المحادثات بشكل واتساب */
+const box=document.getElementById("chatBox"), L=document.createElement("div"), back=document.createElement("button");
+L.id="convs";back.type="button";back.id="convBack";back.textContent="→ المحادثات";box.prepend(back,L);
+let old="";
+const draw=()=>{if(!me||route()!=="chat")return;const h=roomList().map(([id,n])=>{const m=last[id];return `<button type="button" class="conv" data-a="openConv" data-v="${e(id)}"><span class="av">${e([...n][0]||"؟")}</span><span class="tx"><b>${e(n)}</b><small>${m?e((m.u===me?"أنت: ":"")+(m.t||"📎 مرفق")):"مفيش رسائل"}</small></span><span class="tm">${m&&+m.at?new Date(+m.at).toLocaleTimeString("ar-EG",{hour:"numeric",minute:"2-digit"}):""}${isNew(id)?'<i></i>':""}</span></button>`}).join("");if(h!==old)L.innerHTML=old=h};
+ACT.openConv=id=>{box.classList.remove("list");ACT.room(id)};
+back.onclick=()=>{box.classList.add("list");draw()};
+const enter=()=>{if(route()==="chat"){box.classList.add("list");draw()}};
+addEventListener("hashchange",enter);enter();setInterval(draw,700);
+document.head.insertAdjacentHTML("beforeend",`<style>#convs{display:none;overflow:auto;flex:1;min-height:0}#chatBox.list>#convs{display:block}#chatBox.list>:not(#convs){display:none!important}#convBack{align-self:flex-start;flex:none}
+.conv{display:flex;gap:12px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 6px;text-align:start;color:inherit}.conv .av{width:48px;height:48px;border-radius:50%;background:#00a884;color:#fff;display:grid;place-items:center;font-size:20px;flex:none}
+.conv .tx{flex:1;min-width:0}.conv small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.65}.conv .tm{font-size:11px;text-align:center}.conv i{display:block;width:12px;height:12px;border-radius:50%;background:#25d366;margin:4px auto}</style>`);
+})();
+if(me)render(true);
 })();
 </script>
+<style>#view:not([hidden]){display:block;columns:320px;column-gap:14px}#view>*{break-inside:avoid;margin:0 0 14px}#view>.wide,#view>.hero,#view>.tiles{column-span:all}</style>
+<style>
+#chatBox .msg{background:#fff;color:#111b21;border:0;border-radius:10px;border-start-start-radius:2px;box-shadow:0 1px 1px #0003;padding:6px 9px;max-width:78%;line-height:1.5}
+#chatBox .msg.me{background:#d9fdd3;color:#111b21;border-radius:10px;border-start-end-radius:2px}
+#chatBox .msg small{text-align:end}
+@media(prefers-color-scheme:dark){#chatBox .msg{background:#202c33;color:#e9edef}#chatBox .msg.me{background:#005c4b;color:#e9edef}}
+</style>
 </body>
 </html>
