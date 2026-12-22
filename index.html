@@ -605,7 +605,7 @@ function drawChat(){
   for(const m of chat){ const d=dayIn(tzOf(me),m.at); if(d!==day){ day=d; out+=`<span class="pill day">${fmtDay(d)}</span>`; }
     const q=m.re&&chat.find(x=>x.id===m.re), reacts=Object.values(m.r||{}).join(""), seenBy=others.filter(([,x])=>x.seen>=m.at).length;
     const body=String(m.img||"").startsWith("data:image/")?`<img src="${e(m.img)}" alt="صورة">`:String(m.audio||"").startsWith("data:audio/")?`<audio controls src="${e(m.audio)}"></audio>`:String(m.file||"").startsWith("data:")?`<a href="${e(m.file)}" download="${e(m.fname)}">${e(m.t)}</a>`:e(m.t);
-    out+=`<div role="button" tabindex="0" class="msg ${m.u===me?"me":""}" data-a="msg" data-v="${e(m.id)}">${m.u!==me?`<b>${e(nameOf(m.u))}</b><br>`:""}${q?`<q>${e(q.t.slice(0,60))}</q>`:""}${body}<small>${clockIn(tzOf(me),m.at)}${m.u===me?(seenBy?" ✓✓ "+(seenBy>1?seenBy:""):" ✓"):""} ${e(reacts)}</small></div>`; }
+    out+=`<div role="button" tabindex="0" class="msg ${m.u===me?"me":""}" data-a="msg" data-v="${e(m.id)}">${m.u!==me?`<b>${e(nameOf(m.u))}</b> <small>${e(worn("e",m.u)[2])}</small><br>`:""}${q?`<q>${e(q.t.slice(0,60))}</q>`:""}${body}<small>${clockIn(tzOf(me),m.at)}${m.u===me?(seenBy?" ✓✓ "+(seenBy>1?seenBy:""):" ✓"):""} ${e(reacts)}</small></div>`; }
   const box=$("msgs"), near=box.scrollHeight-box.scrollTop-box.clientHeight<120||box.dataset.init!==room, mineLast=chat.at(-1)?.u===me; box.dataset.init=room;
   box.innerHTML=out||empty("ابدأ الكلام 👋"); if(near||mineLast) box.scrollTop=box.scrollHeight;
 }
@@ -985,7 +985,7 @@ function noteForm(id){ if(!can()) return; const old=notes[me]?.[id], nid=old?id:
   f.oninput=()=>{ clearTimeout(t); t=setTimeout(save,700); }; f.onsubmit=save; d.addEventListener("close",save,{once:true}); d.showModal(); }
 const earned=u=>stats(u).xp+hits(u)*20+notePts(u);
 PAGES.friends=()=>card("أصدقائي",Object.keys(users).sort((a,b)=>earned(b)-earned(a)).map((u,i)=>{ const x=stats(u), p=P(u), top=Math.max(1,...Object.keys(users).map(weekMin));
-  return `<div class="item" style="flex-wrap:wrap"><b>${i+1}</b><span class="av">${av(u)}</span><span class="grow"><b>${e(nameOf(u))}${u===me?" (أنت)":""}</b><br><span class="mute">${e(PRESETS[p.cur]?.n||"")}</span></span><b>${earned(u)} نقطة</b>
+  return `<div class="item" style="flex-wrap:wrap"><b>${i+1}</b>${face(u)}<span class="grow"><b>${e(nameOf(u))}${u===me?" (أنت)":""}</b> ${tags(u)}<br><span class="mute">${e(PRESETS[p.cur]?.n||"")}</span></span><b>${earned(u)} نقطة</b>
     <div style="flex-basis:100%">${meter("مذاكرة الأسبوع",hrs(weekMin(u)),weekMin(u)/top*100,"#10a37f")}<p class="mute">${x.done} مهمة مكتملة، مستوى ${x.level}، ${x.streak} يوم متتالي</p>
     ${u===me?`<a href="#settings">عدّل بياناتي وموادي</a>`:btn("pal",u===friend()?"صديقك المختار: افتح صفحته":"اختاره للعب والتحدي",u,u===friend()?"pri":"")}</div></div>`; }).join(""),"","wide");
 
@@ -1096,18 +1096,16 @@ PAGES.focus=()=>{ const goal=P().goal||240, st=studied(today()), week=lastDays(7
     ${x?.todo.map(l=>`<div class="item"><span class="grow">${e(l.t)}</span>${btn("fLesson","ركّز عليه",l.id)}</div>`).join("")||""}`,"","wide"); };
 /* ── أيقونات قائمة المزيد ── */
 const ICONS={"🎨":"M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3","🧭":"M5 21V4h13l-3 4 3 4H5","📝":"M6 3h9l4 4v14H6zM9 12h7M9 16h7","📅":"M4 6h16v15H4zM4 10h16M8 3v5M16 3v5","🔥":"M12 3c1 5 6 6 6 11a6 6 0 01-12 0c0-3 2-4 3-6 1 2 3 1 3-5","♟️":"M9 8a3 3 0 116 0 3 3 0 01-6 0M10 11l-2 7h8l-2-7M6 21h12","🛍️":"M5 8h14l-1 13H6zM9 9V6a3 3 0 016 0v3","🗓️":"M4 5h16v16H4zM4 10h16M10 10v11","📚":"M4 4h5v16H4zM9 4h5v16H9zM15 5l4-1 2 15-4 1z","📈":"M4 4v16h16M7 15l4-4 3 3 5-7","🃏":"M8 3h11v15H8zM5 7v14h11","🕌":"M5 21v-8a7 7 0 0114 0v8zM12 6V3","🌉":"M2 17h20M4 17C8 7 16 7 20 17M12 10v7","🏅":"M12 14a5 5 0 100 10 5 5 0 000-10M8 3l4 11 4-11","⚙️":"M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"};
-const moreP=PAGES.more;
-PAGES.more=()=>moreP().replace(/<i>(.*?)<\/i>/g,(m,k)=>ICONS[k]?`<i>${svg(ICONS[k]).replace('width="18" height="18"','width="28" height="28"')}</i>`:m);
 /* ── سماء التركيز ── */
 const live_=u=>P(u).live?.until>Date.now();
 function sky(){ const us=Object.keys(users), best=[...us].sort((x,y)=>weekMin(y)-weekMin(x))[0];
   const dots=Array.from({length:60},(_,i)=>`<circle cx="${(i*67)%100}%" cy="${(i*41)%97}%" r="${i%9?0.8:1.6}" fill="#fff" opacity="${.25+(i%5)*.14}" style="animation:tw ${2+i%4}s ${i%7*.3}s infinite alternate"/>`).join("");
   const star=u=>{ const on=live_(u), here=fresh(P(u).online)&&!P(u).away, c=on?"#ffd45c":here?"#e8ecff":"#59618f", n=Math.floor(studied(today(u),u)/25);
     return `<div style="text-align:center;min-width:0"><svg viewBox="0 0 24 24" width="${on?72:52}" height="${on?72:52}" fill="${c}" style="${on?"filter:drop-shadow(0 0 12px #ffd45c);animation:tw 1.4s infinite alternate":""}" aria-hidden="true"><path d="M12 2l2.9 6.3 6.9.7-5.1 4.700 1.4 6.800L12 17l-6.1 3.500 1.4-6.8L2.200 9l6.900-.7z"/></svg>
-      <b style="display:block">${e(nameOf(u))}</b><small style="display:block;color:${c}">${on?"بيذاكر "+e(subj(P(u).live.s,u).n)+"، باقي "+Math.ceil((P(u).live.until-Date.now())/6e4)+" د":here?"فاتح الموقع":"مش موجود"}</small>
+      <div>${face(u)}</div><b style="display:block">${e(nameOf(u))}</b><small style="display:block">${tags(u)}</small><small style="display:block;color:${c}">${on?"بيذاكر "+e(subj(P(u).live.s,u).n)+"، باقي "+Math.ceil((P(u).live.until-Date.now())/6e4)+" د":here?"فاتح الموقع":"مش موجود"}</small>
       <small style="display:block">${n?"★".repeat(Math.min(n,8))+(n>8?" +"+(n-8):""):"لسه من غير نجوم"}</small>${u===me?"":on?btn("fJoin","ذاكر معاه",u,"pri"):btn("fCall","ناديه",u)}</div>`; };
   const k=us.filter(live_).length;
-  return `<section class="card wide" style="position:relative;overflow:hidden;background:linear-gradient(160deg,#070a24,#1d1b54 60%,#3b2a78);color:#fff"><style>@keyframes tw{to{opacity:.35}}@media(prefers-reduced-motion:reduce){[style*="tw "]{animation:none!important}}</style>
+  return `<section class="card wide sky" style="position:relative;overflow:hidden;background:linear-gradient(160deg,#070a24,#1d1b54 60%,#3b2a78);color:#fff"><style>@keyframes tw{to{opacity:.35}}@media(prefers-reduced-motion:reduce){[style*="tw "]{animation:none!important}}</style>
     <svg aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">${dots}</svg><div style="position:relative"><h2>${k?k+" بيذاكروا دلوقتي":"السما مستنية أول نجم"}</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px;margin:14px 0">${us.map(star).join("")}</div>
     <small>كل 25 دقيقة مذاكرة النهارده = نجمة.${best&&weekMin(best)?" بطل الأسبوع: "+e(nameOf(best))+" ("+hrs(weekMin(best))+")":""}</small></div></section>`; }
@@ -1143,12 +1141,28 @@ PAGES.settings=()=>setQ()+card("كلمة السر",btn("newPass","غيّر كل�
 PAGES.bridge=()=>`<section class="card hero"><div class="scene" style="--sky1:#1d3f8f;--sky2:#3b82c4">${twoBridges()}</div></section>`;
 Object.assign(ACT,{ newPass:()=>{ if(DEMO) return toast("غير متاح في وضع التجربة."); ask("تغيير كلمة السر",[["old","الحالية","password"],["nw","الجديدة (6 حروف على الأقل)","password"]],o=>{ if(o.nw.length<6) return toast("كلمة السر قصيرة."); db.pass(o.old,o.nw).then(()=>toast("اتغيرت كلمة السر."),()=>toast("اتأكد من كلمة السر الحالية.")); }); } });
 /* ── أيقونات SVG بدل الرموز في العناوين والأزرار ── */
-const MORE_ICONS={"💬":"M21 12a8 8 0 01-12 7l-5 2 1.5-5A8 8 0 1121 12z","✅":"M5 12l5 5 9-10","⭐":"M12 3l2.7 5.8 6.3.7-4.700 4.300 1.300 6.200L12 17l-5.600 3 1.300-6.200L3 9.500l6.300-.7z","🏆":"M7 4h10v5a5 5 0 01-10 0zM7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4M12 14v4M8 21h8","⏱️":"M12 8v5l3 2M9 2h6M12 21a8 8 0 100-16 8 8 0 000 16","🎯":"M12 3a9 9 0 100 18 9 9 0 000-18M12 8a4 4 0 100 8 4 4 0 000-8","📷":"M3 7h4l2-3h6l2 3h4v13H3zM12 10a3.500 3.500 0 100 7 3.500 3.500 0 000-7","🎤":"M9 5a3 3 0 016 0v6a3 3 0 01-6 0zM5 11a7 7 0 0014 0M12 18v3","🔔":"M6 16V10a6 6 0 0112 0v6l2 2H4zM10 21h4","🎁":"M4 10h16v11H4zM3 7h18v3H3zM12 7v14M12 7C8 1 3 7 12 7c9 0 4-6 0 0","🐾":"M8 14c-3 3-1 7 2 5h4c3 2 5-2 2-5-2-3-6-3-8 0M5 10v.1M9 5v.1M15 5v.1M19 10v.1","📤":"M12 15V3M7 8l5-5 5 5M4 15v6h16v-6"};
-const ALL_ICONS=Object.fromEntries(Object.entries({...ICONS,...MORE_ICONS}).map(([k,v])=>[k.replace("\uFE0F",""),v]));
-const emojiRe=new RegExp("("+Object.keys(ALL_ICONS).join("|")+")\uFE0F?","gu");
-function iconize(root){ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), found=[]; while(w.nextNode()){ const n=w.currentNode; emojiRe.lastIndex=0; if(n.parentElement.closest("h1,h2,h3,button,.tiles i")&&!n.parentElement.closest("option,textarea,#msgs")&&emojiRe.test(n.data)) found.push(n); }
-  found.forEach(n=>{ const t=document.createElement("template"); t.innerHTML=e(n.data).replace(emojiRe,(m,k)=>`<svg class="ei" viewBox="0 0 24 24" aria-hidden="true"><path d="${ALL_ICONS[k]}"/></svg>`); n.replaceWith(t.content); }); }
-document.head.insertAdjacentHTML("beforeend",`<style>svg.ei,.scene svg.ei{width:1.2em!important;height:1.2em;max-height:none;margin:0!important;vertical-align:-.22em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.tiles i{color:#fff;background:linear-gradient(145deg,#3b6fd8,#2b2f77);box-shadow:0 6px 14px #1b1f4a40}.tiles a:nth-child(3n+2) i{background:linear-gradient(145deg,#13a37f,#0b5c63)}.tiles a:nth-child(3n) i{background:linear-gradient(145deg,#e59a1f,#b4532a)}</style>`);
+const PH=Object.fromEntries("🌉 bridge-at-night,🎨 artist-palette,🧭 compass,📝 memo,📅 tear-off-calendar,🗓 spiral-calendar,🔥 fire,♟ chess-pawn,♞ horse-face,🛍 shopping-bags,📚 books,📈 chart-increasing,🃏 joker,🕌 mosque,🏅 sports-medal,⚙ gear,💬 speech-balloon,✅ check-mark-button,⭐ star,🌟 glowing-star,🏆 trophy,⏱ stopwatch,🎯 bullseye,📷 camera,🎤 microphone,🔔 bell,🎁 wrapped-gift,🐾 paw-prints,📤 outbox-tray,🗑 wastebasket,🧽 sponge,🧑‍🚀 astronaut,🏷 label,🎉 party-popper,🛡 shield,🌌 milky-way,⚡ high-voltage,👑 crown,🚀 rocket,💎 gem-stone,🦁 lion,🐈 cat,🐱 cat-face,🐶 dog-face,🐕 dog,🦅 eagle,🦉 owl,🐇 rabbit,🐎 horse,🤖 robot,🌸 cherry-blossom,🎈 balloon,🪙 coin,💙 blue-heart,❄ snowflake,⚽ soccer-ball,🍕 pizza,📘 blue-book,🎖 military-medal,🧃 beverage-box,🌲 evergreen-tree,🌇 sunset,🌈 rainbow,🧮 abacus,🌅 sunrise,📖 open-book,🌠 shooting-star,🦊 fox,🐼 panda,🦸 superhero,🦄 unicorn,🦈 shark,🐢 turtle,🟡 yellow-circle,🐪 camel".split(",").map(x=>x.split(" ")));
+Object.assign(PH,{"🌧":"cloud-with-rain","🌊":"water-wave","🌙":"crescent-moon"});
+Object.assign(PH,{"🥋":"ninja","🐯":"tiger-face","🧙":"mage","🐉":"dragon","💠":"diamond-with-a-dot","🟢":"green-circle","⚪":"white-circle"});
+const emojiRe=new RegExp("("+Object.keys(PH).join("|")+")\\uFE0F?","gu");
+const ph=(n,c="")=>`<img class="ei" src="https://api.iconify.design/fluent-emoji/${n}.svg" alt="${c}" onerror="if(this.dataset.r){this.replaceWith(this.alt)}else{this.dataset.r=1;this.src=this.src.replace('fluent-emoji','noto')}">`;
+function iconize(root){ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), found=[]; while(w.nextNode()){ const n=w.currentNode, el=n.parentElement; emojiRe.lastIndex=0; if(el.closest("h1,h2,h3,button,.tiles i,.sp,.face")&&!el.closest("option,textarea,#msgs,.ei")&&emojiRe.test(n.data)) found.push(n); }
+  found.forEach(n=>{ const t=document.createElement("template"); t.innerHTML=e(n.data).replace(emojiRe,(m,k)=>ph(PH[k],k)); n.replaceWith(t.content); });
+  const NAV={home:"house",tasks:"check-mark-button",focus:"stopwatch",friends:"busts-in-silhouette",chat:"speech-balloon",more:"card-index-dividers"};
+  document.querySelectorAll('nav a[href^="#"] svg').forEach(x=>{ const n=NAV[x.closest("a").getAttribute("href").slice(1)]; if(n) x.outerHTML=ph(n); }); }
+const face=u=>`<span class="face ${P(u).wear?.fr||""}">${e(av(u))}</span>`;
+const tags=u=>e([worn("e",u)[2],ttlOf(u),worn("ti",u)[2],petOf(u)?.face].filter(Boolean).join(" "));
+document.head.insertAdjacentHTML("beforeend",`<style>img.ei{width:1.35em;height:1.35em;vertical-align:-.3em;display:inline-block;margin:0!important;max-height:none!important;filter:drop-shadow(0 2px 3px #0004)}nav img.ei{width:30px;height:30px}nav [aria-current] img.ei{transform:translateY(-3px) scale(1.2)}.tiles i{background:linear-gradient(160deg,#ffffff24,#8b7bff30)!important;border:1px solid #8b7bff55}.tiles i img.ei{width:42px;height:42px}
+.sc{border-radius:22px!important;background:linear-gradient(165deg,#2a2f6b,#171a3a)!important;color:#fff;border:1px solid #ffffff26!important;box-shadow:0 10px 24px #0004;transition:transform .25s,box-shadow .25s}
+.sc:hover{transform:translateY(-6px);box-shadow:0 16px 32px #6d5cff55}.sc .mute{color:#c9ccf5!important}
+.sc .sp{border-radius:18px;background:radial-gradient(circle at 50% 30%,#8b7bff66,transparent 70%);min-height:96px;display:grid;place-items:center;position:relative}
+.sc .sp img.ei{width:68px;height:68px;filter:drop-shadow(0 8px 10px #0008)}
+.sc .bdg{background:linear-gradient(90deg,#f59e0b,#ef4444);color:#fff;border-radius:99px;padding:2px 10px;font-size:12px}
+.sc button{background:linear-gradient(90deg,#7c6cff,#b56cd6);color:#fff;border:0}</style>`);
+const shopI=PAGES.shop;
+PAGES.shop=()=>card("شكلك دلوقتي",`<div class="item">${face(me)}<span class="grow"><b>${e(nameOf(me))}</b> ${tags(me)}</span></div>`,"","wide")+shopI();
+const wearI=ACT.wear;
+ACT.wear=(v,b)=>{ wearI?.(v,b); toast("اتفعّل ✅"); if(v.startsWith("fx|")) setTimeout(party,300); };
 
 /* ── شريط الحضور ── */
 const bar=document.createElement("div"); bar.id="presence"; $("view").before(bar);
@@ -1172,7 +1186,7 @@ document.addEventListener("visibilitychange",beat); addEventListener("pagehide",
 setInterval(drawBar,1000); addEventListener("hashchange",()=>{ sel=-1; drawBar(); });
 
 /* ───── المهمات · الحيوان الأليف · المعزّزات · الهدايا · مكافآتي ───── */
-const AVS={none:["صورتك العادية",0,""],ninja:["نينجا",200,"🥷"],astro:["رائد فضاء",350,"🧑‍🚀"],falcon:["صقر",300,"🦅"],tiger:["نمر",400,"🐯"],wizard:["ساحر",600,"🧙"],dragon:["تنين",1200,"🐉"]};
+const AVS={none:["صورتك العادية",0,""],ninja:["نينجا",200,"🥋"],astro:["رائد فضاء",350,"🧑‍🚀"],falcon:["صقر",300,"🦅"],tiger:["نمر",400,"🐯"],wizard:["ساحر",600,"🧙"],dragon:["تنين",1200,"🐉"]};
 const TITLESHOP={none:["بدون",0,""],doc:["دكتور المستقبل",300,"🩺 دكتور المستقبل"],eng:["البشمهندس",300,"📐 البشمهندس"],owl:["سهران عالعلم",200,"🦉 سهران عالعلم"],first:["من الأوائل",800,"🥇 من الأوائل"],legend:["أسطورة الجسر",2000,"👑 أسطورة الجسر"]};
 const FX={none:["العادي",0,""],balloon:["بلالين",150,"🎈"],books:["كتب",150,"📚"],money:["دهب",300,"🪙"],flowers:["ورد",200,"🌸"],fire:["نار",250,"🔥"]};
 Object.assign(SHOP,{av:["شخصيتك",AVS,"none"],ti:["لقبك (بيظهر لصاحبك)",TITLESHOP,"none"],fx:["شكل الاحتفال",FX,"none"]});
@@ -1267,6 +1281,62 @@ button{transition:transform .15s,filter .15s}button:active{transform:scale(.94)}
 .tiles a{animation:pop .45s both}.tiles a:nth-child(2n){animation-delay:.08s}.tiles a:nth-child(3n){animation-delay:.16s}
 @keyframes rise{from{opacity:0;transform:translateY(18px)}}@keyframes pop{from{opacity:0;transform:scale(.7)}}
 @media(prefers-reduced-motion:reduce){#view>*,.tiles a{animation:none!important}}</style>`);
+
+/* ── حد الشطرنج: ٦ مباريات في اليوم ── */
+const CHESS_MAX=6;
+const chessToday=(u=me)=>new Set(Object.keys(users).flatMap(x=>list("chess",x)).filter(d=>(d.vs?d.vs.includes(u):d.w===u)&&d.at&&dayIn(tzOf(me),d.at)===today()).map(d=>d.gid)).size;
+const chessFull=u=>{ const x=[me,u].find(v=>v&&chessToday(v)>=CHESS_MAX); if(x) toast(x===me?"خلصت ٦ مباريات النهارده. كمّل بكرة.":nameOf(x)+" خلص مبارياته النهارده."); return !!x; };
+const invite0=invite; invite=(u,c,sd)=>chessFull(u)?false:invite0(u,c,sd);
+const accept0=ACT.cAccept; ACT.cAccept=id=>{ const v=inbox.find(m=>m.id===id); if(v&&!chessFull(v.from)) accept0(id); };
+const new0=ACT.cNew; ACT.cNew=(...a)=>{ if(!chessFull(friend())) new0?.(...a); };
+const chessL=PAGES.chess;
+PAGES.chess=()=>card("مباريات النهارده",meter("لعبت",chessToday()+" من "+CHESS_MAX,Math.min(100,100*chessToday()/CHESS_MAX),"#f59e0b"),"","wide")+chessL();
+/* ── ركّز: إنجاز اليوم وأصوات التركيز ── */
+let amb=null, ambKind="";
+function stopAmb(){ amb?.close(); amb=null; ambKind=""; }
+function playAmb(kind){ stopAmb(); const A=window.AudioContext||window.webkitAudioContext; if(!A) return; amb=new A(); ambKind=kind;
+  const buf=amb.createBuffer(1,amb.sampleRate*4,amb.sampleRate), d=buf.getChannelData(0); let last=0;
+  for(let i=0;i<d.length;i++){ const w=Math.random()*2-1; last=(last+.02*w)/1.02; d[i]=kind==="deep"?last*3.5:kind==="rain"?w*.25+(Math.random()>.9985?w:0):last*2+w*.05; }
+  const src=amb.createBufferSource(), f=amb.createBiquadFilter(), g=amb.createGain(); src.buffer=buf; src.loop=true; f.type="lowpass"; f.frequency.value={rain:3500,deep:600,sea:900}[kind]; g.gain.value=.25;
+  if(kind==="sea"){ const o=amb.createOscillator(), depth=amb.createGain(); o.frequency.value=.12; depth.gain.value=.18; o.connect(depth).connect(g.gain); o.start(); }
+  src.connect(f).connect(g).connect(amb.destination); src.start(); }
+addEventListener("hashchange",()=>{ if(route()!=="focus") stopAmb(); });
+const focusZ=PAGES.focus;
+PAGES.focus=()=>{ const st=studied(today()), goal=P().goal||240, pct=Math.min(100,Math.round(100*st/goal)), rank=Object.keys(users).sort((a,b)=>studied(today(b),b)-studied(today(a),a));
+  return focusZ()+card("إنجاز النهارده",`<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;justify-content:center"><div style="width:130px;height:130px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#ffd45c ${pct}%,#8884 0)"><div style="width:104px;height:104px;border-radius:50%;background:#171a3a;color:#fff;display:grid;place-items:center;font-size:28px"><b>${pct}%</b></div></div>
+    <div><p>ذاكرت <b>${hrs(st)}</b></p><p>فاضل ${25-(st%25)} دقيقة على النجمة الجاية ⭐</p><p>${stats(me).streak} يوم متتالي 🔥</p></div></div>
+    <h3>سباق اليوم</h3>${rank.map((u,i)=>`<div class="item"><b>${i+1}</b>${face(u)}<span class="grow">${e(nameOf(u))}</span><b>${hrs(studied(today(u),u))}</b></div>`).join("")}`,"","wide")
+  +card("صوت التركيز",`<div class="row">${[["rain","🌧️ مطر"],["sea","🌊 موج"],["deep","🌙 هدوء عميق"]].map(([k,l])=>btn("noise",l,k,ambKind===k?"pri":"")).join("")}${btn("noise","إيقاف","","ghost")}</div>`,"","wide"); };
+ACT.noise=k=>{ k?playAmb(k):stopAmb(); render(true); };
+document.head.insertAdjacentHTML("beforeend",`<style>#view:has(.sky)>.card:not(.sky){border-radius:26px;border:1px solid #8b7bff55;box-shadow:0 12px 30px #1b1f4a40}#view:has(.sky) .row button{border-radius:99px;padding-inline:18px}</style>`);
+
+/* ── أشكال التايمر والخلفيات ── */
+const TIMERS={none:["الكلاسيكي",0,"⏱️"],neon:["نيون",200,"💠"],gold:["دهبي ملكي",400,"👑"],fire:["حلقة النار",500,"🔥"],space:["مجرة",700,"🌌"],digital:["ديجيتال",300,"⚡"],gem:["ماسة",900,"💎"]};
+SHOP.tm=["شكل التايمر",TIMERS,"none"]; SHOPTABS.push(["tm","⏱️","تايمر"]);
+Object.assign(BGS,{aurora:["الشفق القطبي",600,"🌠"],ocean:["أعماق البحر",500,"🌊"],candy:["غزل البنات",350,"🌸"],royal:["ليل ملكي",900,"👑"]});
+const RING=(a,b,c)=>`background:conic-gradient(${a} calc(var(--q)*.5%),${b} calc(var(--q)*1%),#8883 0)!important;box-shadow:0 0 28px ${c},0 0 60px ${c}!important`;
+const BG=(a,b)=>`background:radial-gradient(900px 600px at 90% 0,${a}88,transparent 70%),radial-gradient(800px 700px at 0 90%,${b}88,transparent 70%),var(--bg)!important;background-attachment:fixed!important`;
+document.head.insertAdjacentHTML("beforeend",`<style>
+[data-tm=neon] .ring{${RING("#22d3ee","#e879f9","#22d3ee88")}}[data-tm=gold] .ring{${RING("#fde68a","#d97706","#f59e0b88")}}
+[data-tm=fire] .ring{${RING("#facc15","#dc2626","#f9731699")}}[data-tm=space] .ring{${RING("#818cf8","#c026d3","#7c3aed99")}}
+[data-tm=neon] .ring>div,[data-tm=gold] .ring>div,[data-tm=fire] .ring>div,[data-tm=space] .ring>div{background:radial-gradient(circle,#1d1b54,#070a24)!important;color:#fff}
+[data-tm=space] .ring>div{background:radial-gradient(1px 1px at 20% 30%,#fff 99%,transparent),radial-gradient(2px 2px at 70% 20%,#fff 99%,transparent),radial-gradient(1px 1px at 80% 75%,#fff 99%,transparent),radial-gradient(circle,#312e81,#05051a)!important}
+[data-tm=digital] .ring{border-radius:24px!important;background:linear-gradient(90deg,#22c55e calc(var(--q)*1%),#052e16 0)!important}[data-tm=digital] .ring>div{border-radius:16px!important;background:#020f08!important;color:#4ade80}[data-tm=digital] #clock{font-family:monospace;text-shadow:0 0 12px #4ade80}
+[data-tm=gem] .ring{clip-path:polygon(50% 0,100% 28%,100% 72%,50% 100%,0 72%,0 28%);border-radius:0!important;${RING("#a5f3fc","#3b82f6","#38bdf8")}}[data-tm=gem] .ring>div{clip-path:polygon(50% 0,100% 28%,100% 72%,50% 100%,0 72%,0 28%);border-radius:0!important;background:#0b1b3b!important;color:#e0f2fe}
+.ring #mode{color:inherit}
+[data-bg=space] body{${BG("#6d28d9","#1d4ed8")}}[data-bg=forest] body{${BG("#15803d","#065f46")}}[data-bg=sunset] body{${BG("#f97316","#db2777")}}
+[data-bg=aurora] body{${BG("#10b981","#8b5cf6")}}[data-bg=ocean] body{${BG("#0369a1","#0891b2")}}[data-bg=candy] body{${BG("#ec4899","#a78bfa")}}[data-bg=royal] body{${BG("#b45309","#4338ca")}}</style>`);
+/* ── مين فاتح دلوقتي ── */
+const seenAgo=u=>{ const t=P(u).online; if(!t) return "لسه ما دخلش"; const m=Math.max(1,Math.round((Date.now()-t)/6e4)); return "آخر ظهور من "+(m<60?m+" دقيقة":m<1440?Math.round(m/60)+" ساعة":Math.round(m/1440)+" يوم"); };
+const isOpen=u=>u===me||(Date.now()-P(u).online<150000&&!P(u).away);
+const focusO=PAGES.focus;
+PAGES.focus=()=>{ document.documentElement.dataset.tm=P().wear?.tm||""; const pet=petOf(me);
+  return card("مين فاتح دلوقتي",Object.keys(users).map(u=>`<div class="item">${face(u)}<span class="grow"><b>${e(nameOf(u))}</b> ${tags(u)}<br><span class="mute">${isOpen(u)?(live_(u)?"فاتح وبيذاكر":"فاتح"):seenAgo(u)}</span></span><span style="width:14px;height:14px;border-radius:50%;background:${isOpen(u)?"#22c55e":"#8886"};box-shadow:${isOpen(u)?"0 0 10px #22c55e":"none"}"></span></div>`).join(""),btn("goShop","غيّر شكل التايمر","","ghost"),"wide")+(pet?`<p class="wide" style="text-align:center;font-size:40px;grid-column:1/-1">${e(pet.face)}</p>`:"")+focusO(); };
+ACT.goShop=()=>{ location.hash="shop"; };
+/* ── بعد الشراء: يتفعل ويقولك فين هتشوفه ── */
+const WHERE={b:"في مباراة الشطرنج",p:"في مباراة الشطرنج",e:"جنب اسمك",fr:"حوالين صورتك",bg:"خلفية الموقع",av:"صورتك",ti:"جنب اسمك",fx:"مع الاحتفالات",tm:"في صفحة ركّز"};
+const buyW=ACT.buy;
+ACT.buy=(v,b)=>{ const [t,k]=v.split("|"), had=data[me]?.["buy-"+t+k]; buyW(v,b); if(had||!data[me]?.["buy-"+t+k]&&wallet()<SHOP[t][1][k][1]) return; document.documentElement.dataset[t==="tm"?"tm":"bg"]=t==="tm"||t==="bg"?k:P().wear?.bg||""; toast("اتفعّل ✅ هتشوفه "+(WHERE[t]||"")); setTimeout(party,300); };
 })();
 </script>
 </body>
