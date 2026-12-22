@@ -480,7 +480,7 @@ focus(){
     <div class="ring" id="ring" style="--q:0"><div><span id="clock">25:00</span><span class="mute" id="mode"></span></div></div>
     <div class="row" style="justify-content:center">${[25,50,90].map(m=>btn("len",m+" د",m,len===m?"pri":"")).join("")}${btn("customLen","غير كده")}</div>
     <div class="row" style="justify-content:center">${btn("go",fz?(fz.end?"إيقاف مؤقت":"كمّل"):"ابدأ","","pri")}${fz?btn("stop",fz.brk?"خلّص الاستراحة":"إنهاء وتسجيل"):""}</div><div class="row" style="justify-content:center">${[["rain","🌧️ مطر"],["sea","🌊 بحر"],["calm","🍃 هدوء"]].map(([k,n])=>btn("noise",noise&&sound===k?"🔇 "+n.slice(3):n,k,noise&&sound===k?"pri":"")).join("")}${btn("zen","🌌 وضع التركيز")}</div>`,"","focus")
-  +card("غرفة المذاكرة",on?`<p>🟢 <b>${e(nameOf(f))}</b> قاعد بيذاكر ${e(subj(lv.s,f).n)}. إنتو مع بعض دلوقتي.</p>`:`<p class="mute">${f?e(nameOf(f))+" مش في جلسة دلوقتي.":"صاحبك لسه ما دخلش."}</p>${f?btn("nudge","📣 ناديه يذاكر معاك","تعالى نذاكر سوا دلوقتي 📚"):""}`)
+  
   +card("سجّل يدوي",`<p class="mute">ذاكرت بعيد عن المؤقت؟</p>${btn("manual","+ سجّل وقت")}${Object.entries(dayDoc(today()).study||{}).filter(([,m])=>m>0).map(([k,m])=>`<div class="row between"><span>${e(subj(k).n)}</span><span class="mute">${hrs(m)}</span></div>`).join("")}`);
 },
 friend(){
@@ -1039,9 +1039,6 @@ function twoBridges(){ const since=u=>Math.min(Infinity,...Object.values(data[u]
   const all=Object.keys(users).sort((a,b)=>og(b)-og(a)||(since(a)<since(b)?-1:since(a)>since(b)?1:a.localeCompare(b)));
   return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px">${[all.slice(0,2),all.slice(2,4)].map(us=>{ us.sort((a,b)=>(b===me)-(a===me)); return `<div><b>${us.map(u=>e(nameOf(u))).join(" و")||"في انتظار أصحاب الجسر"}</b>${scene(us[0]??null,us[1]??null).svg}<div>${us.map(u=>`${e(nameOf(u))}: ${hrs(totalMin(u))}، ${earned(u)} نقطة`).join("<br>")}</div></div>`; }).join("")}</div>`; }
 /* ── غرفة التركيز · التقويم · سجل المشتريات ── */
-const focus0=PAGES.focus;
-PAGES.focus=()=>{ const inRoom_=Object.keys(users).filter(u=>P(u).live?.until>Date.now());
-  return focus0()+card("غرفة التركيز المشتركة",inRoom_.map(u=>`<div class="item"><span class="grow"><b>${e(nameOf(u))}</b><br><span class="mute">${e(subj(P(u).live.s,u).n)}، باقي ${Math.ceil((P(u).live.until-Date.now())/6e4)} د</span></span>${u===me?"":btn("fJoin","ذاكر معاه",u,"pri")}</div>`).join("")||empty("الغرفة فاضية. ابدأ المؤقت وهتظهر لأصحابك."),"","wide"); };
 PAGES.calendar=()=>{ const ev=[];
   Object.keys(users).forEach(u=>list("exam",u).forEach(x=>ev.push([x.date,"امتحان "+x.t+" ("+nameOf(u)+")"])));
   list("task").filter(t=>!t.rep&&!t.doneOn&&t.due).forEach(t=>ev.push([t.due,"مهمة: "+t.t]));
@@ -1091,7 +1088,7 @@ setInterval(()=>{ if(!me||!ready) return; const x=sylDays(); if(!x?.todo.length|
 /* ── صفحة ركّز ── */
 const focusP=PAGES.focus;
 PAGES.focus=()=>{ const goal=P().goal||240, st=studied(today()), week=lastDays(7), top=Math.max(60,...week.map(d=>studied(d))), x=sylDays();
-  return focusP()+card("جلستك",`<div class="row">${[25,50,90].map(m=>btn("fLen",m+" دقيقة",m,len===m?"pri":"ghost")).join("")}${window.Notification&&Notification.permission!=="granted"?btn("sNotify","فعّل التذكير","","ghost"):""}</div>
+  return focusP()+card("جلستك",`${window.Notification&&Notification.permission!=="granted"?btn("sNotify","فعّل التذكير","","ghost"):""}
     ${meter("هدف النهارده",hrs(st)+" من "+hrs(goal),Math.min(100,100*st/goal),"#10a37f")}${week.map(d=>meter(fmtDay(d),hrs(studied(d)),100*studied(d)/top,"#3b82c4")).join("")}
     ${x?.todo.map(l=>`<div class="item"><span class="grow">${e(l.t)}</span>${btn("fLesson","ركّز عليه",l.id)}</div>`).join("")||""}`,"","wide"); };
 /* ── أيقونات قائمة المزيد ── */
@@ -1146,10 +1143,12 @@ Object.assign(PH,{"🌧":"cloud-with-rain","🌊":"water-wave","🌙":"crescent-
 Object.assign(PH,{"🥋":"ninja","🐯":"tiger-face","🧙":"mage","🐉":"dragon","💠":"diamond-with-a-dot","🟢":"green-circle","⚪":"white-circle"});
 const emojiRe=new RegExp("("+Object.keys(PH).join("|")+")\\uFE0F?","gu");
 const ph=(n,c="")=>`<img class="ei" src="https://api.iconify.design/fluent-emoji/${n}.svg" alt="${c}" onerror="if(this.dataset.r){this.replaceWith(this.alt)}else{this.dataset.r=1;this.src=this.src.replace('fluent-emoji','noto')}">`;
-function iconize(root){ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), found=[]; while(w.nextNode()){ const n=w.currentNode, el=n.parentElement; emojiRe.lastIndex=0; if(el.closest("h1,h2,h3,button,.tiles i,.sp,.face")&&!el.closest("option,textarea,#msgs,.ei")&&emojiRe.test(n.data)) found.push(n); }
-  found.forEach(n=>{ const t=document.createElement("template"); t.innerHTML=e(n.data).replace(emojiRe,(m,k)=>ph(PH[k],k)); n.replaceWith(t.content); });
+const LU=Object.fromEntries("bridge-at-night:waypoints,artist-palette:palette,compass:compass,memo:notebook-pen,tear-off-calendar:calendar,spiral-calendar:calendar-days,fire:flame,chess-pawn:swords,shopping-bags:shopping-bag,books:library,chart-increasing:trending-up,joker:layers,mosque:moon-star,sports-medal:medal,gear:settings,speech-balloon:message-circle,check-mark-button:circle-check,star:star,glowing-star:sparkles,trophy:trophy,stopwatch:timer,bullseye:target,camera:camera,microphone:mic,bell:bell,wrapped-gift:gift,paw-prints:paw-print,outbox-tray:upload,wastebasket:trash-2,sponge:eraser,astronaut:user-round,label:tag,party-popper:party-popper,shield:shield,milky-way:moon,high-voltage:zap,crown:crown,rocket:rocket,gem-stone:gem,cloud-with-rain:cloud-rain,water-wave:waves,crescent-moon:moon,house:house,busts-in-silhouette:users-round,card-index-dividers:layout-grid".split(",").map(x=>x.split(":")));
+const ui=(n,c)=>LU[n]?`<i class="ei lu" style="--u:url(https://api.iconify.design/lucide/${LU[n]}.svg)" aria-hidden="true"></i>`:ph(n,c);
+function iconize(root){ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), found=[]; while(w.nextNode()){ const n=w.currentNode, el=n.parentElement; emojiRe.lastIndex=0; if(el.closest("h1,h2,h3,button,.tiles i,.sp,.face")&&!el.closest("option,textarea,#msgs,.ei,.chessb")&&emojiRe.test(n.data)) found.push(n); }
+  found.forEach(n=>{ const t=document.createElement("template"); t.innerHTML=e(n.data).replace(emojiRe,(m,k)=>n.parentElement.closest(".sp,.face")?ph(PH[k],k):ui(PH[k],k)); n.replaceWith(t.content); });
   const NAV={home:"house",tasks:"check-mark-button",focus:"stopwatch",friends:"busts-in-silhouette",chat:"speech-balloon",more:"card-index-dividers"};
-  document.querySelectorAll('nav a[href^="#"] svg').forEach(x=>{ const n=NAV[x.closest("a").getAttribute("href").slice(1)]; if(n) x.outerHTML=ph(n); }); }
+  document.querySelectorAll('nav a[href^="#"] svg').forEach(x=>{ const n=NAV[x.closest("a").getAttribute("href").slice(1)]; if(n) x.outerHTML=ui(n,""); }); }
 const face=u=>`<span class="face ${P(u).wear?.fr||""}">${e(av(u))}</span>`;
 const tags=u=>e([worn("e",u)[2],ttlOf(u),worn("ti",u)[2],petOf(u)?.face].filter(Boolean).join(" "));
 document.head.insertAdjacentHTML("beforeend",`<style>img.ei{width:1.35em;height:1.35em;vertical-align:-.3em;display:inline-block;margin:0!important;max-height:none!important;filter:drop-shadow(0 2px 3px #0004)}nav img.ei{width:30px;height:30px}nav [aria-current] img.ei{transform:translateY(-3px) scale(1.2)}.tiles i{background:linear-gradient(160deg,#ffffff24,#8b7bff30)!important;border:1px solid #8b7bff55}.tiles i img.ei{width:42px;height:42px}
@@ -1202,7 +1201,7 @@ Object.assign(PETS,{rabbit:["أرنب",250,"🐇"],turtle:["سلحفاة",350,"�
 Object.assign(GIFTS,{juice:["عصير",40,"🧃"],pizza:["بيتزا",90,"🍕"],book:["كتاب",120,"📘"],medal:["ميدالية",200,"🎖️"]});
 function petOf(u=me){ const k=P(u).wear?.pet, own=data[u]?.["buy-pet-"+k]; if(!own) return null;
   const min=Object.keys(data[u]).filter(x=>x.startsWith("day-")&&x.slice(4)>=own.from).reduce((a,x)=>a+studied(x.slice(4),u),0);
-  const [stage,face,next]=min<60?["بيضة","🥚",60]:min<600?["صغير","🐣",600]:min<1200?["يافع",PETS[k][2]+"✨",1200]:min<2400?["كبير",PETS[k][2],2400]:["أسطوري",PETS[k][2]+"👑",0];
+  const [stage,face,next]=min<60?["مولود جديد","🥚"+PETS[k][2],60]:min<600?["صغير","🐣",600]:min<1200?["يافع",PETS[k][2]+"✨",1200]:min<2400?["كبير",PETS[k][2],2400]:["أسطوري",PETS[k][2]+"👑",0];
   return {n:PETS[k][0],stage,face,next,min}; }
 const buys=()=>list("buy");
 const boosted=()=>!!data[me]?.["buy-boost-"+today()];
@@ -1283,31 +1282,21 @@ button{transition:transform .15s,filter .15s}button:active{transform:scale(.94)}
 @media(prefers-reduced-motion:reduce){#view>*,.tiles a{animation:none!important}}</style>`);
 
 /* ── حد الشطرنج: ٦ مباريات في اليوم ── */
-const CHESS_MAX=6;
+const CHESS_MAX=10;
 const chessToday=(u=me)=>new Set(Object.keys(users).flatMap(x=>list("chess",x)).filter(d=>(d.vs?d.vs.includes(u):d.w===u)&&d.at&&dayIn(tzOf(me),d.at)===today()).map(d=>d.gid)).size;
-const chessFull=u=>{ const x=[me,u].find(v=>v&&chessToday(v)>=CHESS_MAX); if(x) toast(x===me?"خلصت ٦ مباريات النهارده. كمّل بكرة.":nameOf(x)+" خلص مبارياته النهارده."); return !!x; };
+const chessFull=u=>{ const x=[me,u].find(v=>v&&chessToday(v)>=CHESS_MAX); if(x) toast(x===me?"خلصت ١٠ مباريات النهارده. كمّل بكرة.":nameOf(x)+" خلص مبارياته النهارده."); return !!x; };
 const invite0=invite; invite=(u,c,sd)=>chessFull(u)?false:invite0(u,c,sd);
 const accept0=ACT.cAccept; ACT.cAccept=id=>{ const v=inbox.find(m=>m.id===id); if(v&&!chessFull(v.from)) accept0(id); };
 const new0=ACT.cNew; ACT.cNew=(...a)=>{ if(!chessFull(friend())) new0?.(...a); };
 const chessL=PAGES.chess;
 PAGES.chess=()=>card("مباريات النهارده",meter("لعبت",chessToday()+" من "+CHESS_MAX,Math.min(100,100*chessToday()/CHESS_MAX),"#f59e0b"),"","wide")+chessL();
 /* ── ركّز: إنجاز اليوم وأصوات التركيز ── */
-let amb=null, ambKind="";
-function stopAmb(){ amb?.close(); amb=null; ambKind=""; }
-function playAmb(kind){ stopAmb(); const A=window.AudioContext||window.webkitAudioContext; if(!A) return; amb=new A(); ambKind=kind;
-  const buf=amb.createBuffer(1,amb.sampleRate*4,amb.sampleRate), d=buf.getChannelData(0); let last=0;
-  for(let i=0;i<d.length;i++){ const w=Math.random()*2-1; last=(last+.02*w)/1.02; d[i]=kind==="deep"?last*3.5:kind==="rain"?w*.25+(Math.random()>.9985?w:0):last*2+w*.05; }
-  const src=amb.createBufferSource(), f=amb.createBiquadFilter(), g=amb.createGain(); src.buffer=buf; src.loop=true; f.type="lowpass"; f.frequency.value={rain:3500,deep:600,sea:900}[kind]; g.gain.value=.25;
-  if(kind==="sea"){ const o=amb.createOscillator(), depth=amb.createGain(); o.frequency.value=.12; depth.gain.value=.18; o.connect(depth).connect(g.gain); o.start(); }
-  src.connect(f).connect(g).connect(amb.destination); src.start(); }
-addEventListener("hashchange",()=>{ if(route()!=="focus") stopAmb(); });
 const focusZ=PAGES.focus;
 PAGES.focus=()=>{ const st=studied(today()), goal=P().goal||240, pct=Math.min(100,Math.round(100*st/goal)), rank=Object.keys(users).sort((a,b)=>studied(today(b),b)-studied(today(a),a));
   return focusZ()+card("إنجاز النهارده",`<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;justify-content:center"><div style="width:130px;height:130px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#ffd45c ${pct}%,#8884 0)"><div style="width:104px;height:104px;border-radius:50%;background:#171a3a;color:#fff;display:grid;place-items:center;font-size:28px"><b>${pct}%</b></div></div>
     <div><p>ذاكرت <b>${hrs(st)}</b></p><p>فاضل ${25-(st%25)} دقيقة على النجمة الجاية ⭐</p><p>${stats(me).streak} يوم متتالي 🔥</p></div></div>
     <h3>سباق اليوم</h3>${rank.map((u,i)=>`<div class="item"><b>${i+1}</b>${face(u)}<span class="grow">${e(nameOf(u))}</span><b>${hrs(studied(today(u),u))}</b></div>`).join("")}`,"","wide")
-  +card("صوت التركيز",`<div class="row">${[["rain","🌧️ مطر"],["sea","🌊 موج"],["deep","🌙 هدوء عميق"]].map(([k,l])=>btn("noise",l,k,ambKind===k?"pri":"")).join("")}${btn("noise","إيقاف","","ghost")}</div>`,"","wide"); };
-ACT.noise=k=>{ k?playAmb(k):stopAmb(); render(true); };
+; };
 document.head.insertAdjacentHTML("beforeend",`<style>#view:has(.sky)>.card:not(.sky){border-radius:26px;border:1px solid #8b7bff55;box-shadow:0 12px 30px #1b1f4a40}#view:has(.sky) .row button{border-radius:99px;padding-inline:18px}</style>`);
 
 /* ── أشكال التايمر والخلفيات ── */
@@ -1330,13 +1319,54 @@ document.head.insertAdjacentHTML("beforeend",`<style>
 const seenAgo=u=>{ const t=P(u).online; if(!t) return "لسه ما دخلش"; const m=Math.max(1,Math.round((Date.now()-t)/6e4)); return "آخر ظهور من "+(m<60?m+" دقيقة":m<1440?Math.round(m/60)+" ساعة":Math.round(m/1440)+" يوم"); };
 const isOpen=u=>u===me||(Date.now()-P(u).online<150000&&!P(u).away);
 const focusO=PAGES.focus;
-PAGES.focus=()=>{ document.documentElement.dataset.tm=P().wear?.tm||""; const pet=petOf(me);
-  return card("مين فاتح دلوقتي",Object.keys(users).map(u=>`<div class="item">${face(u)}<span class="grow"><b>${e(nameOf(u))}</b> ${tags(u)}<br><span class="mute">${isOpen(u)?(live_(u)?"فاتح وبيذاكر":"فاتح"):seenAgo(u)}</span></span><span style="width:14px;height:14px;border-radius:50%;background:${isOpen(u)?"#22c55e":"#8886"};box-shadow:${isOpen(u)?"0 0 10px #22c55e":"none"}"></span></div>`).join(""),btn("goShop","غيّر شكل التايمر","","ghost"),"wide")+(pet?`<p class="wide" style="text-align:center;font-size:40px;grid-column:1/-1">${e(pet.face)}</p>`:"")+focusO(); };
+PAGES.focus=()=>{ document.documentElement.dataset.tm=P().wear?.tm||"";
+  return card("مين فاتح دلوقتي",Object.keys(users).map(u=>`<div class="item">${face(u)}<span class="grow"><b>${e(nameOf(u))}</b> ${tags(u)}<br><span class="mute">${isOpen(u)?(live_(u)?"فاتح وبيذاكر":"فاتح"):seenAgo(u)}</span></span><span style="width:14px;height:14px;border-radius:50%;background:${isOpen(u)?"#22c55e":"#8886"};box-shadow:${isOpen(u)?"0 0 10px #22c55e":"none"}"></span></div>`).join(""),btn("goShop","غيّر شكل التايمر","","ghost"),"wide")+focusO(); };
 ACT.goShop=()=>{ location.hash="shop"; };
 /* ── بعد الشراء: يتفعل ويقولك فين هتشوفه ── */
 const WHERE={b:"في مباراة الشطرنج",p:"في مباراة الشطرنج",e:"جنب اسمك",fr:"حوالين صورتك",bg:"خلفية الموقع",av:"صورتك",ti:"جنب اسمك",fx:"مع الاحتفالات",tm:"في صفحة ركّز"};
 const buyW=ACT.buy;
 ACT.buy=(v,b)=>{ const [t,k]=v.split("|"), had=data[me]?.["buy-"+t+k]; buyW(v,b); if(had||!data[me]?.["buy-"+t+k]&&wallet()<SHOP[t][1][k][1]) return; document.documentElement.dataset[t==="tm"?"tm":"bg"]=t==="tm"||t==="bg"?k:P().wear?.bg||""; toast("اتفعّل ✅ هتشوفه "+(WHERE[t]||"")); setTimeout(party,300); };
+
+/* ── الشطرنج: المباراة بتتحسب مرة واحدة لحد ما تتغير ── */
+const gameRaw=game, gameMemo=new Map();
+game=function(pick){ const sig=Object.keys(users).map(u=>u+":"+list("chess",u).map(d=>d.gid+"."+d.at+"."+Object.keys(d.m||{}).length+(d.resign||"")).join()).join("|"), key=pick||"now:"+friend(), hit=gameMemo.get(key);
+  if(hit&&hit[0]===sig) return hit[1]; const g=gameRaw(pick); gameMemo.set(key,[sig,g]); return g; };
+/* ── حيوانات أكتر ── */
+Object.assign(PETS,{dog:["كلب وفي",200,"🐕"],chick:["كتكوت",50,"🐥"],hamster:["هامستر",150,"🐹"],penguin:["بطريق",400,"🐧"],monkey:["قرد",450,"🐒"],koala:["كوالا",550,"🐨"],fox:["ثعلب",650,"🦊"],dolphin:["دولفين",700,"🐬"],panda:["باندا",750,"🐼"],elephant:["فيل",1000,"🐘"],unicorn:["يونيكورن",1800,"🦄"]});
+/* ── حيوانك المتحرك: بيكبر وعمره من مذاكرتك ── */
+const LOOK={cat:["#f4a259","point"],dog:["#c68b59","flop"],rabbit:["#eee7e0","long"],camel:["#d9a865","round"],falcon:["#8d6a4f","bird"],lion:["#e8a33d","mane"],dragon:["#34b27b","horn"],chick:["#ffd93d","bird"],hamster:["#e9b872","round"],penguin:["#2f3b52","bird"],monkey:["#9c6b43","round"],koala:["#9aa5b1","round"],fox:["#ee6c35","point"],dolphin:["#4fa8d8","bird"],panda:["#f5f5f5","round","#222"],elephant:["#9fa8b8","big"],unicorn:["#f3e8ff","horn"],turtle:["#5aa469","round"],owl:["#8b6b4a","bird"],horse:["#8a5a3b","point"]};
+function petSvg(k,stage,run){ const [c,t,ec=c]=LOOK[k]||["#f4a259","point"];
+  const ears={point:`<path d="M30 34L28 10l18 16zM70 34l2-24-18 16z"/>`,flop:`<path d="M31 27q-22 4-14 34q12 0 18-22zM69 27q22 4 14 34q-12 0-18-22z" fill="#7a4f30"/>`,long:`<ellipse cx="39" cy="14" rx="7" ry="20"/><ellipse cx="61" cy="14" rx="7" ry="20"/>`,round:`<circle cx="30" cy="24" r="11"/><circle cx="70" cy="24" r="11"/>`,big:`<ellipse cx="22" cy="42" rx="16" ry="22"/><ellipse cx="78" cy="42" rx="16" ry="22"/>`,mane:`<circle cx="50" cy="42" r="33" fill="#a85b1c"/>`,horn:`<path d="M44 22L50 0l6 22z" fill="#ffd45c"/>`,bird:`<path d="M46 20q0-14 12-14q-8 6-4 14z"/>`}[t];
+  const face=t==="bird"?`<path d="M44 49h12l-6 9z" fill="#f59e0b"/>`:`<ellipse cx="50" cy="51" rx="4" ry="3" fill="#3a2a2a"/><path d="M43 56q7 7 14 0" fill="none" stroke="#3a2a2a" stroke-width="2"/>`;
+  return `<svg viewBox="0 -4 100 108" width="100%" class="pet ${run?"run":""}" role="img" aria-label="${e(PETS[k][0])}"><ellipse cx="50" cy="99" rx="28" ry="4" fill="#0005"/><g transform="translate(50 100) scale(${[.62,.72,.82,.92,1][stage]}) translate(-50 -100)"><g class="bob">
+    <path class="tail" d="M70 82q24 2 20-24" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round"/><ellipse class="breath" cx="50" cy="77" rx="25" ry="21" fill="${c}"/><ellipse cx="50" cy="82" rx="14" ry="13" fill="#fff" opacity=".55"/><ellipse cx="37" cy="97" rx="9" ry="5" fill="${ec}"/><ellipse cx="63" cy="97" rx="9" ry="5" fill="${ec}"/>
+    <g class="head"><g class="ears" fill="${ec}">${ears}</g><circle cx="50" cy="42" r="25" fill="${c}"/><g class="eyes"><circle cx="40" cy="39" r="5.5" fill="#1d1b2e"/><circle cx="60" cy="39" r="5.5" fill="#1d1b2e"/><circle cx="42" cy="37" r="1.8" fill="#fff"/><circle cx="62" cy="37" r="1.8" fill="#fff"/></g>${face}${stage===4?`<path d="M36 18l3-14 6 8 5-11 5 11 6-8 3 14z" fill="#ffd45c"/>`:""}</g></g></g>
+    ${run?`<g class="spark" fill="#ffd45c"><circle cx="10" cy="30" r="3"/><circle cx="90" cy="20" r="2.5"/><circle cx="84" cy="48" r="2"/></g>`:""}</svg>`; }
+const petAge=min=>{ const m=Math.floor(min/60), y=Math.floor(m/12), r=m%12; return !m?"لسه مولود":(y?y+" سنة":"")+(y&&r?" و":"")+(r?r+" شهر":""); };
+const petBox=document.createElement("button"); petBox.type="button"; petBox.id="petBox"; petBox.hidden=true; petBox.onclick=()=>{ shopTab="pets"; location.hash="shop"; }; document.body.append(petBox);
+document.head.insertAdjacentHTML("beforeend",`<style>#petBox{position:fixed;inset-inline-end:10px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:30;width:150px;padding:8px;border-radius:24px;border:1px solid #d4af3788;background:linear-gradient(170deg,#1c2048f2,#080a1cf2);color:#fff;text-align:center;box-shadow:0 10px 28px #0007}
+#petBox[hidden]{display:none}#petBox small{display:block}#petBox i{display:block;height:7px;border-radius:9px;margin-top:4px}
+.pet *{transform-box:fill-box}.pet .bob{animation:walk 4s ease-in-out infinite}.pet .breath{transform-origin:bottom;animation:breathe 2s ease-in-out infinite}.pet .tail{transform-origin:left bottom;animation:wag 1s ease-in-out infinite alternate}.pet .head{transform-origin:bottom center;animation:tilt 5s ease-in-out infinite}.pet .eyes{transform-origin:center;animation:blink 3.5s infinite}.pet.run .bob{animation:jump .9s ease-in-out infinite}.pet.run .tail{animation-duration:.35s}.pet .spark{animation:breathe .6s infinite alternate}
+@keyframes walk{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}@keyframes jump{50%{transform:translateY(-8px)}}@keyframes breathe{50%{transform:scale(1.05,.95)}}@keyframes wag{from{transform:rotate(-14deg)}to{transform:rotate(18deg)}}@keyframes tilt{30%{transform:rotate(-6deg)}70%{transform:rotate(6deg)}}@keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+@media(prefers-reduced-motion:reduce){.pet *{animation:none!important}}
+.ei.lu{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.25em;margin:0!important;background:currentColor;-webkit-mask:var(--u) center/contain no-repeat;mask:var(--u) center/contain no-repeat;filter:none}
+nav .ei.lu{width:25px;height:25px}nav [aria-current] .ei.lu{background:#d4af37;transform:translateY(-2px)}
+.tiles i{background:linear-gradient(160deg,#1f2350,#0b0d24)!important;border:1px solid #d4af3766!important;box-shadow:0 8px 20px #0005!important}.tiles i .ei.lu{width:30px;height:30px;background:linear-gradient(135deg,#f8e7a1,#d4af37 55%,#a97c1f)}
+h2 .ei.lu{background:#d4af37}</style>`);
+let petHtml="";
+function petTick(){ const show=me&&ready&&route()==="focus"; petBox.hidden=!show; if(!show) return;
+  const pet=petOf(me), running=!!(fz&&fz.end&&!fz.brk), extra=running?Math.max(0,(fz.len*60-remain())/60):0, k=P().wear?.pet;
+  let h=`<b>ربّي حيوانك</b><small>اختاره من المتجر</small>`;
+  if(pet){ const min=pet.min+extra, steps=[0,60,600,1200,2400], i=steps.filter(x=>min>=x).length-1, next=steps[i+1], pct=next?Math.floor(100*(min-steps[i])/(next-steps[i])):100;
+    h=`${petSvg(k,i,running)}<small><b>${e(PETS[k][0])}</b>، ${["مولود","صغير","يافع","كبير","أسطوري"][i]}</small><small>عمره: ${petAge(min)}</small><i style="background:linear-gradient(90deg,#ffd45c ${pct}%,#ffffff30 0)"></i><small>${next?"يكبر بعد "+Math.ceil(next-min)+" دقيقة":"وصل للقمة"}</small>`; }
+  if(h!==petHtml){ petHtml=h; petBox.innerHTML=h; } }
+setInterval(petTick,1000); addEventListener("hashchange",petTick);
+
+/* ── رقم الإصدار: يبان في المزيد، ورسالة أول ما التحديث يوصل ── */
+const VER="12";
+const moreV=PAGES.more;
+PAGES.more=()=>moreV()+`<p class="mute" style="grid-column:1/-1;text-align:center">إصدار جِسر ${VER}</p>`;
+if(store("ver")!==VER){ store("ver",VER); setTimeout(()=>toast("وصلك إصدار جِسر "+VER+" ✅"),2500); }
 })();
 </script>
 </body>
