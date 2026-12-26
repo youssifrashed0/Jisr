@@ -166,7 +166,7 @@ const e = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;"
 const FIREBASE_CONFIG = window.FIREBASE_CONFIG || {};
 const DEMO = !FIREBASE_CONFIG.apiKey;
 const OWNER = 3637753783;
-var ADM={};
+var ADM={}, admErr="";
 
 /* ───── ثوابت ───── */
 const CITIES = {
@@ -227,6 +227,7 @@ function demoDb(){
   return {
     now:()=>Date.now(), synced:()=>true, watch(){ rstate={}; keep(); }, peek(){}, del:{__op:"del"}, inc:n=>({__op:"inc",n}),
     set(p,d){ all[p]=merge(all[p]||{},d); keep(); },
+    save(p,d){ all[p]=merge(all[p]||{},d); keep(); return Promise.resolve(); },
     remove(p){ delete all[p]; keep(); },
     start(){ me="a"; ready=true;
       all["users/a"]??={name:"أنا",city:"المنوفية",cur:"egm",goal:360,subjects:PRESETS.egm.s,exam:"2027-06-26"};
@@ -261,7 +262,7 @@ async function fireDb(){
     room="all"; groups={}; rstate={}; last={}; oldOk=false; peeked.clear(); db.watch();
     listen(fs.collection("rooms").where("m","array-contains",me),q=>{ q.docs.forEach(d=>groups[d.id]=d.data()); });
     listen(fs.collection("board").orderBy("at"),q=>{ board=rows(q); });
-    ADM={}; subs.push(fs.collection("admin").onSnapshot(q=>{ ADM=Object.fromEntries(q.docs.map(d=>[d.id,d.data()])); changed(); },err=>console.warn("admin",err.code)));
+    ADM={}; subs.push(fs.collection("admin").onSnapshot(q=>{ ADM=Object.fromEntries(q.docs.map(d=>[d.id,d.data()])); changed(); },err=>{ admErr=err.code; console.warn("admin",err.code); changed(); }));
     listen(fs.collection("inbox"),q=>{ inbox=rows(q); });
     subs.push(fs.collection("notes/"+me+"/items").onSnapshot(q=>{ notes={[me]:Object.fromEntries(q.docs.map(d=>[d.id,d.data()]))}; changed(); },
       err=>{ console.error(err); toast("ملاحظاتي محتاجة قاعدة Firestore الجديدة."); }));
@@ -284,6 +285,7 @@ async function fireDb(){
       if(m){ last[r]=m; if(!first&&m.u!==me&&(r!==room||route()!=="chat"||document.hidden)){ const t=nameOf(m.u)+": "+m.t; toast(t); if(document.hidden&&window.Notification?.permission==="granted") try{ new Notification("جِسر",{body:t}); }catch{} } }
       first=false; changed(); },soft)); },
     set(p,d){ fs.doc(p).set(d,{merge:true}).catch(fail); },
+    save:(p,d)=>fs.doc(p).set(d,{merge:true}),
     remove(p){ fs.doc(p).delete().catch(fail); },
     out:()=>auth.signOut(), start(){} };
 }
@@ -1971,7 +1973,11 @@ function applyAdmin(){
 const rawMin=(d,u)=>studied(d,u)-(dayDoc(d,u).study?.adm||0);
 const logGet=()=>{ try{ return JSON.parse(store("alog"))||[]; }catch{ return []; } };
 const logAdd=l=>store("alog",JSON.stringify([...l,...logGet()].sort((a,b)=>b.at-a.at).slice(0,100)));
-function admSave(u,patch,what){ if(!isAdmin()||!can()) return; db.set("admin/"+u,patch); logAdd([{at:Date.now(),u,t:what}]); toast("اتنفذ ✓"); }
+function admSave(u,patch,what,note){ if(!isAdmin()||!can()) return;
+  if(note) patch={...patch,bell:{[uid()]:{at:Date.now(),t:note}}};
+  toast("جاري الإرسال…");
+  db.save("admin/"+u,patch).then(()=>{ logAdd([{at:Date.now(),u,t:what}]); toast("وصلت لـ "+nameOf(u)+" ✓"); render(true); },
+    err=>toast(err.code==="permission-denied"?"الأمر اترفض: انشر قواعد Firebase الجديدة.":"الأمر متبعتش ("+err.code+")")); }
 const opened=new Set(), moved=new Set();
 document.addEventListener("toggle",ev=>{ const u=ev.target.dataset?.u; if(u) opened[ev.target.open?"add":"delete"](u); },true);
 const others=()=>Object.keys(users).filter(u=>u!==me);
@@ -1980,7 +1986,7 @@ PAGES.admin=()=>{
   if(!isAdmin()) return PAGES.home();
   for(const u in ADM) if(ADM[u].log&&!moved.has(u)){ moved.add(u); logAdd(Object.values(ADM[u].log).map(l=>({...l,u}))); db.set("admin/"+u,{log:db.del}); }
   const all=Object.keys(users).sort((a,b)=>balance(b)-balance(a)), top=Math.max(1,...all.map(weekMin));
-  return card("🛠️ لوحة التحكم",all.map(u=>`<div class="item"><span class="grow"><b>${e(nameOf(u))}</b><br><span class="mute">${state(u)} · الأسبوع ${hrs(weekMin(u))}</span><span class="bar" style="display:block"><i style="width:${weekMin(u)/top*100}%"></i></span></span><b>${balance(u)} 🪙</b></div>`).join("")+`<div class="row">${btn("admAll","رسالة للكل","","pri")}${btn("admGift","مكافأة للكل")}${btn("admCsv","نزّل تقرير")}</div>`,"","wide")
+  return (admErr?card("⚠️ الأوامر مش هتوصل",`<p>Firebase رافض قسم لوحة التحكم (${e(admErr)}). انشر القواعد اللي فيها match /admin وبعدين حدّث الصفحة.</p>`,"","wide"):"")+card("🛠️ لوحة التحكم",all.map(u=>`<div class="item"><span class="grow"><b>${e(nameOf(u))}</b><br><span class="mute">${state(u)} · الأسبوع ${hrs(weekMin(u))}</span><span class="bar" style="display:block"><i style="width:${weekMin(u)/top*100}%"></i></span></span><b>${balance(u)} 🪙</b></div>`).join("")+`<div class="row">${btn("admAll","رسالة للكل","","pri")}${btn("admGift","مكافأة للكل")}${btn("admCsv","نزّل تقرير")}</div>`,"","wide")
   + all.map(u=>{ const a=ADM[u]||{}, buys=list("buy",u);
     return card(e(nameOf(u)),`<p>الرصيد <b>${balance(u)}</b> · النهارده ${hrs(studied(today(u),u))} · الكل ${hrs(totalMin(u))}</p>
     <p class="mute">هدايا وصناديق ${list("chest",u).reduce((n,x)=>n+x.pts,0)} · مشتريات ${buys.reduce((n,x)=>n+x.price,0)} (${buys.length}) · تعديلك ${admPts(u)}</p>
@@ -1991,31 +1997,42 @@ PAGES.admin=()=>{
   + card("سجل تعديلاتك (على جهازك بس)",logGet().slice(0,20).map(l=>`<p class="mute">${fmtDay(dayIn("Africa/Cairo",l.at))} · ${e(nameOf(l.u))}: ${e(l.t)}</p>`).join("")||`<p class="mute">لسه فاضي.</p>`,"","wide");
 };
 const sessions=u=>lastDays(7,u).flatMap(d=>Object.entries(dayDoc(d,u).ses||{}).map(([id,x])=>({...x,id,d}))).sort((a,b)=>b.at-a.at).slice(0,15);
-const setTime=(u,day,m)=>admSave(u,{adj:{[day]:m-rawMin(day,u)}},"وقت "+day+" = "+m+" دقيقة");
-const send_=(u,m)=>admSave(u,{msg:m,msgAt:Date.now()},m?"رسالة: "+m:"مسح الرسالة");
+const because=w=>w&&w.trim()?" السبب: "+w.trim():"";
+const pointsNote=(n,w)=>"تم "+(n>0?"زيادة ":"خصم ")+Math.abs(n)+" نقطة "+(n>0?"لرصيدك.":"من رصيدك.")+because(w);
+const setTime=(u,day,m,why,extra={})=>admSave(u,{adj:{[day]:m-rawMin(day,u)},...extra},"وقت "+day+" = "+m+" د",`تم تعديل وقت مذاكرتك يوم ${fmtDay(day)} من ${Math.round(studied(day,u))} إلى ${m} دقيقة.`+because(why));
+const send_=(u,m)=>admSave(u,{},"رسالة: "+m,m);
 Object.assign(ACT,{
-  admTime:v=>{ const [u,d]=v.split("|"); ask("وقت "+e(nameOf(u)),[["day","اليوم","date",d||today(u)],["got","إجمالي الدقايق الصح","number",d?Math.round(studied(d,u)):""]],o=>{ const m=Math.round(+o.got); if(o.day&&m>=0&&m<=1440) setTime(u,o.day,m); else toast("الدقايق من 0 لـ 1440."); }); },
-  admZero:u=>ask("تصفّر وقت النهارده لـ "+e(nameOf(u))+"؟",[],()=>setTime(u,today(u),0),"صفّر"),
-  admPoints:u=>ask("رصيد "+e(nameOf(u)),[["op","العملية","select",[["1","زوّد"],["-1","اخصم"]]],["got","كام نقطة","number"],["why","السبب (ليك بس)"]],o=>{ const n=Math.round(+o.got)*+o.op; if(n) admSave(u,{pts:db.inc(n)},(n>0?"+":"")+n+" نقطة "+o.why); }),
-  admSet:u=>ask("رصيد "+e(nameOf(u)),[["got","الرصيد يبقى كام","number",Math.max(0,balance(u))]],o=>{ const t=Math.round(+o.got); if(t>=0) admSave(u,{pts:db.inc(t-balance(u))},"الرصيد = "+t); }),
-  admCap:u=>ask("أقصى دقايق للجلسة لـ "+e(nameOf(u)),[["got","من 10 لـ 240","number",ADM[u]?.cap||240]],o=>{ const n=Math.round(+o.got); if(n>=10&&n<=240) admSave(u,{cap:n},"أقصى جلسة "+n+" د"); else toast("من 10 لـ 240."); }),
-  admShop:u=>{ const on=!ADM[u]?.noShop; admSave(u,{noShop:on},on?"قفل المتجر":"فتح المتجر"); },
-  admVoid:v=>{ const [u,d,id]=v.split("|"), x=dayDoc(d,u).ses?.[id]; if(!x) return; ask("تلغي جلسة "+x.m+" دقيقة؟",[],()=>{ const m=Math.max(0,studied(d,u)-x.m); admSave(u,{adj:{[d]:m-rawMin(d,u)},void:{[id]:true}},"إلغاء جلسة "+x.m+" د يوم "+d); },"الغي الجلسة"); },
-  admMsg:u=>ask("رسالة لـ "+e(nameOf(u))+" (هتظهر باسم جِسر)",[["m","فاضية = مسح","area",ADM[u]?.msg||""]],o=>send_(u,o.m.trim())),
+  admTime:v=>{ const [u,d]=v.split("|"); ask("وقت "+e(nameOf(u)),[["day","اليوم","date",d||today(u)],["got","إجمالي الدقايق الصح","number",d?Math.round(studied(d,u)):""],["why","السبب (هيوصله)"]],o=>{ const m=Math.round(+o.got); if(o.day&&m>=0&&m<=1440) setTime(u,o.day,m,o.why); else toast("الدقايق من 0 لـ 1440."); }); },
+  admZero:u=>ask("تصفّر وقت النهارده لـ "+e(nameOf(u))+"؟",[["why","السبب (هيوصله)"]],o=>setTime(u,today(u),0,o.why),"صفّر"),
+  admPoints:u=>ask("رصيد "+e(nameOf(u)),[["op","العملية","select",[["1","زوّد"],["-1","اخصم"]]],["got","كام نقطة","number"],["why","السبب (هيوصله)"]],o=>{ const n=Math.round(+o.got)*+o.op; if(n) admSave(u,{pts:db.inc(n)},(n>0?"+":"")+n+" نقطة "+o.why,pointsNote(n,o.why)); }),
+  admSet:u=>ask("رصيد "+e(nameOf(u)),[["got","الرصيد يبقى كام","number",Math.max(0,balance(u))],["why","السبب (هيوصله)"]],o=>{ const t=Math.round(+o.got), n=t-balance(u); if(t>=0&&n) admSave(u,{pts:db.inc(n)},"الرصيد = "+t,pointsNote(n,o.why)); }),
+  admCap:u=>ask("أقصى دقايق للجلسة لـ "+e(nameOf(u)),[["got","من 10 لـ 240","number",ADM[u]?.cap||240]],o=>{ const n=Math.round(+o.got); if(n>=10&&n<=240) admSave(u,{cap:n},"أقصى جلسة "+n+" د","أقصى مدة لجلسة المذاكرة بقت "+n+" دقيقة."); else toast("من 10 لـ 240."); }),
+  admShop:u=>{ const on=!ADM[u]?.noShop; admSave(u,{noShop:on},on?"قفل المتجر":"فتح المتجر",on?"المتجر اتقفل عندك مؤقتًا.":"المتجر اتفتح تاني."); },
+  admVoid:v=>{ const [u,d,id]=v.split("|"), x=dayDoc(d,u).ses?.[id]; if(!x) return; ask("تلغي جلسة "+x.m+" دقيقة؟",[["why","السبب (هيوصله)"]],o=>setTime(u,d,Math.max(0,Math.round(studied(d,u))-x.m),o.why,{void:{[id]:true}}),"الغي الجلسة"); },
+  admMsg:u=>ask("رسالة لـ "+e(nameOf(u))+" (باسم جِسر)",[["m","الرسالة","area",""]],o=>{ if(o.m.trim()) send_(u,o.m.trim()); }),
   admAll:()=>ask("رسالة للكل باسم جِسر",[["m","الرسالة","area",""]],o=>{ if(o.m.trim()) others().forEach(u=>send_(u,o.m.trim())); }),
-  admGift:()=>ask("مكافأة لكل صحابك",[["got","كام نقطة","number"]],o=>{ const n=Math.round(+o.got); if(n>0) others().forEach(u=>admSave(u,{pts:db.inc(n),msg:"🎁 مكافأة من جِسر: "+n+" نقطة",msgAt:Date.now()},"مكافأة "+n)); }),
-  msgOk:()=>{ store("msgSeen",String(ADM[me]?.msgAt||1)); render(true); },
+  admGift:()=>ask("مكافأة لكل صحابك",[["got","كام نقطة","number"],["why","السبب (هيوصلهم)"]],o=>{ const n=Math.round(+o.got); if(n>0) others().forEach(u=>admSave(u,{pts:db.inc(n)},"مكافأة "+n,pointsNote(n,o.why))); }),
   admCsv:()=>{ const q=x=>'"'+String(x).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
     const rows=[["الاسم","الرصيد","اليوم","الدقايق"],...Object.keys(users).flatMap(u=>lastDays(30,u).map(d=>[nameOf(u),balance(u),d,studied(d,u)]))];
     const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv"})); a.download="study-report.csv"; a.click(); }
 });
-{ const home=PAGES.home; PAGES.home=()=>(ADM[me]?.msg&&+store("msgSeen")!==(ADM[me].msgAt||1)?card("📢 رسالة من جِسر",`<p>${e(ADM[me].msg)}</p>${btn("msgOk","تمام","","pri")}`,"","wide"):"")+(isAdmin()?card("",`<a class="pill" href="#admin">🛠️ لوحة التحكم</a>`,"","wide"):"")+home(); }
+{ const home=PAGES.home; PAGES.home=()=>(isAdmin()?card("",`<a class="pill" href="#admin">🛠️ لوحة التحكم</a>`,"","wide"):"")+home(); }
 { const set=PAGES.settings; PAGES.settings=()=>set()+card("🖼️ لون الإطار",`<p class="mute">لون إطار الكروت والأيقونات عندك.</p><div class="row"><input type="color" id="frameIn" value="${color(P().frame||"#8b7bff")}" style="width:72px;height:44px;padding:4px">${btn("frameOff","رجّع الأصلي")}</div>`,"","wide"); }
 function paintFrame(){ const c=P().frame, r=document.documentElement; r.toggleAttribute("data-frame",!!c); if(c) r.style.setProperty("--frame",color(c)); }
 ACT.frameOff=()=>{ mySet({frame:""}); setTimeout(paintFrame,50); };
 document.addEventListener("change",ev=>{ if(ev.target.id==="frameIn"){ mySet({frame:ev.target.value}); setTimeout(paintFrame,50); } });
 document.head.insertAdjacentHTML("beforeend",`<style>html[data-frame] :is(.card,.item,.tiles a,.tiles i,.sgrid span,nav,.who,.coins,.acts,.face:not(.gold,.fire,.rain),#fab,#petFab){border:2px solid var(--frame)!important}</style>`);
 
+/* ───── الجرس ───── */
+const bellList=()=>Object.values(ADM[me]?.bell||{}).sort((a,b)=>b.at-a.at);
+const bell=document.createElement("button"); bell.type="button"; bell.dataset.a="bell"; bell.id="bell"; bell.setAttribute("aria-label","رسائل جِسر"); $("app").prepend(bell);
+let rang=0, bellSig="";
+function paintBell(){ const l=bellList(), n=l.filter(x=>x.at>+(store("bellSeen-"+me)||0)).length, sig=me+"|"+n; bell.hidden=!me;
+  if(sig!==bellSig){ bellSig=sig; bell.innerHTML="🔔"+(n?`<b>${n}</b>`:""); bell.classList.toggle("ring",!!n); }
+  if(n&&l[0].at>rang){ rang=l[0].at; toast("🔔 رسالة جديدة من جِسر"); } }
+setInterval(paintBell,1000);
+ACT.bell=()=>{ const l=bellList(); $("dlg").innerHTML=`<h2>🔔 رسائل من جِسر</h2>${l.slice(0,30).map(x=>`<div class="item"><span class="grow">${e(x.t)}<br><span class="mute">${fmtDay(dayIn(tzOf(me),x.at))} ${clockIn(tzOf(me),x.at)}</span></span></div>`).join("")||"<p>مفيش رسائل لسه.</p>"}<p>${btn("close","تمام","","pri")}</p>`; $("dlg").showModal(); if(l[0]) store("bellSeen-"+me,String(l[0].at)); paintBell(); };
+document.head.insertAdjacentHTML("beforeend",`<style>#bell{position:relative;justify-self:end;width:48px;height:48px;border-radius:50%;padding:0;font-size:1.4rem}#bell b{position:absolute;top:-4px;right:-4px;background:#e11d48;color:#fff;border-radius:99px;font-size:.7rem;padding:0 6px}#bell.ring{animation:jRing 1.2s ease-in-out infinite}@keyframes jRing{10%,30%{rotate:14deg}20%,40%{rotate:-14deg}50%{rotate:0deg}}body.zen #bell{display:none}</style>`);
 /* ───── متابعة الجلسات وقفل المتجر ───── */
 document.addEventListener("visibilitychange",()=>{ if(!fz||fz.brk||!fz.end) return; if(document.hidden) fz.hid=Date.now(); else if(fz.hid){ fz.away=(fz.away||0)+Date.now()-fz.hid; delete fz.hid; } keepFz(); });
 for(const k of ["buy","boost","mystery","pet","present","redeem"]){ const f=ACT[k]; if(f) ACT[k]=(...a)=>ADM[me]?.noShop?toast("المتجر مقفول مؤقتًا."):f(...a); }
