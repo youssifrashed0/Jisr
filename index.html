@@ -167,7 +167,7 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG || {};
 const DEMO = !FIREBASE_CONFIG.apiKey;
 const OWNER = 3637753783;
 var ADM={}, admErr="";
-const APPV=8;
+const APPV=9;
 
 /* ───── ثوابت ───── */
 const CITIES = {
@@ -229,6 +229,7 @@ function demoDb(){
     now:()=>Date.now(), synced:()=>true, watch(){ rstate={}; keep(); }, peek(){}, del:{__op:"del"}, inc:n=>({__op:"inc",n}),
     set(p,d){ all[p]=merge(all[p]||{},d); keep(); },
     save(p,d){ all[p]=merge(all[p]||{},d); keep(); return Promise.resolve(); },
+    pull(p){ return Promise.resolve(all[p]||null); },
     remove(p){ delete all[p]; keep(); },
     start(){ me="a"; ready=true;
       all["users/a"]??={name:"أنا",city:"المنوفية",cur:"egm",goal:360,subjects:PRESETS.egm.s,exam:"2027-06-26"};
@@ -287,6 +288,7 @@ async function fireDb(){
       first=false; changed(); },soft)); },
     set(p,d){ fs.doc(p).set(d,{merge:true}).catch(fail); },
     save:(p,d)=>fs.doc(p).set(d,{merge:true}),
+    pull:p=>fs.doc(p).get({source:"server"}).then(x=>x.data()||null),
     remove(p){ fs.doc(p).delete().catch(fail); },
     out:()=>auth.signOut(), start(){} };
 }
@@ -1987,7 +1989,7 @@ PAGES.admin=()=>{
   if(!isAdmin()) return PAGES.home();
   for(const u in ADM) if(ADM[u].log&&!moved.has(u)){ moved.add(u); logAdd(Object.values(ADM[u].log).map(l=>({...l,u}))); db.set("admin/"+u,{log:db.del}); }
   const all=Object.keys(users).sort((a,b)=>balance(b)-balance(a)), top=Math.max(1,...all.map(weekMin));
-  return (admErr?card("⚠️ الأوامر مش هتوصل",`<p>Firebase رافض قسم لوحة التحكم (${e(admErr)}). انشر القواعد اللي فيها match /admin وبعدين حدّث الصفحة.</p>`,"","wide"):"")+card("🩺 فحص الوصول",`<p>نسختك رقم ${APPV}${DEMO?" · ⚠️ وضع تجربة: مفيش حاجة هتوصل لحد":""}</p>${others().map(u=>`<p>${e(nameOf(u))}: ${P(u).ver===APPV?"✅ على النسخة الجديدة":"❌ لسه على نسخة قديمة (أو مفتحش الموقع)، مش هيوصله حاجة"}${P(u).admErr?" · ❌ موبايله مش قادر يقرا: "+e(P(u).admErr):""}<br><span class="mute">${receipt(u)}</span></p>`).join("")}${btn("admTest","اختبر الإرسال","","pri")}<p id="testOut" style="white-space:pre-line">${e(testMsg)}</p>`,"","wide")+card("🛠️ لوحة التحكم",all.map(u=>`<div class="item"><span class="grow"><b>${e(nameOf(u))}</b><br><span class="mute">${state(u)} · الأسبوع ${hrs(weekMin(u))}</span><span class="bar" style="display:block"><i style="width:${weekMin(u)/top*100}%"></i></span></span><b>${balance(u)} 🪙</b></div>`).join("")+`<div class="row">${btn("admAll","رسالة للكل","","pri")}${btn("admGift","مكافأة للكل")}${btn("admCsv","نزّل تقرير")}</div>`,"","wide")
+  return (admErr?card("⚠️ الأوامر مش هتوصل",`<p>Firebase رافض قسم لوحة التحكم (${e(admErr)}). انشر القواعد اللي فيها match /admin وبعدين حدّث الصفحة.</p>`,"","wide"):"")+card("🩺 فحص الوصول",`<p>المشروع ${e(proj())} · نسختك رقم ${APPV}${DEMO?" · ⚠️ وضع تجربة: مفيش حاجة هتوصل لحد":""}</p>${others().map(u=>`<p>${e(nameOf(u))}: ${P(u).ver===APPV?"✅ على النسخة الجديدة":"❌ لسه على نسخة قديمة (أو مفتحش الموقع)، مش هيوصله حاجة"}${P(u).admErr?" · ❌ موبايله مش قادر يقرا: "+e(P(u).admErr):""}<br><span class="mute">الحساب ${who(u)} · ${receipt(u)}</span></p>`).join("")}${btn("admTest","اختبر الإرسال","","pri")}<p id="testOut" style="white-space:pre-line">${e(testMsg)}</p>`,"","wide")+card("🛠️ لوحة التحكم",all.map(u=>`<div class="item"><span class="grow"><b>${e(nameOf(u))}</b><br><span class="mute">${state(u)} · الأسبوع ${hrs(weekMin(u))}</span><span class="bar" style="display:block"><i style="width:${weekMin(u)/top*100}%"></i></span></span><b>${balance(u)} 🪙</b></div>`).join("")+`<div class="row">${btn("admAll","رسالة للكل","","pri")}${btn("admGift","مكافأة للكل")}${btn("admCsv","نزّل تقرير")}</div>`,"","wide")
   + all.map(u=>{ const a=ADM[u]||{}, buys=list("buy",u);
     return card(e(nameOf(u)),`<p>الرصيد <b>${balance(u)}</b> · النهارده ${hrs(studied(today(u),u))} · الكل ${hrs(totalMin(u))}</p>
     <p class="mute">هدايا وصناديق ${list("chest",u).reduce((n,x)=>n+x.pts,0)} · مشتريات ${buys.reduce((n,x)=>n+x.price,0)} (${buys.length}) · تعديلك ${admPts(u)}</p>
@@ -2036,6 +2038,13 @@ function receipt(u){ const last=Math.max(0,...Object.values(ADM[u]?.bell||{}).ma
 setInterval(()=>{ if(!me||!ready||!users[me]) return; const l=bellList()[0]; if(l&&!(P().got>=l.at)) mySet({got:l.at}); if((P().admErr||"")!==admErr) mySet({admErr}); },3000);
 const update=async()=>{ if(!location.protocol.startsWith("http")) return; try{ const t=await (await fetch(location.pathname+"?t="+Date.now(),{cache:"no-store"})).text(), n=+(t.match(/const APPV=(\d+);/)||[])[1]; if(n>APPV&&new URLSearchParams(location.search).get("v")!==String(n)) location.replace(location.pathname+"?v="+n+location.hash); }catch{} };
 setInterval(update,300000); setTimeout(update,5000);
+/* ───── قراءة مباشرة من السيرفر (احتياطي للتحديث التلقائي) ───── */
+const who=u=>String(u).slice(0,6), proj=()=>FIREBASE_CONFIG.projectId||"تجربة";
+const pullMine=()=>db.pull("admin/"+me).then(d=>{ if(d&&JSON.stringify(d)!==JSON.stringify(ADM[me])){ ADM[me]=d; render(true); } return d; });
+setInterval(()=>{ if(me&&ready&&!document.hidden) pullMine().catch(()=>{}); },20000);
+ACT.check=()=>{ const out=$("chk"), head=`نسخة ${APPV} · المشروع ${proj()} · الحساب ${who(me)}`; out.textContent=head+"\n⏳ بقرا من السيرفر…";
+  pullMine().then(d=>{ out.textContent=head+"\n"+(d?`✅ وصل: ${Object.keys(d.bell||{}).length} رسالة، وتعديل رصيد ${d.pts||0}`:"⚠️ مفيش أي حاجة متسجلة للحساب ده على السيرفر"); },
+    err=>{ out.textContent=head+"\n❌ "+(err.code||err.message); }); };
 /* ───── الجرس ───── */
 const bellList=()=>Object.values(ADM[me]?.bell||{}).sort((a,b)=>b.at-a.at);
 const bell=document.createElement("button"); bell.type="button"; bell.dataset.a="bell"; bell.id="bell"; bell.setAttribute("aria-label","رسائل جِسر"); $("app").prepend(bell);
@@ -2044,7 +2053,7 @@ function paintBell(){ const l=bellList(), n=l.filter(x=>x.at>+(store("bellSeen-"
   if(sig!==bellSig){ bellSig=sig; bell.innerHTML="🔔"+(n?`<b>${n}</b>`:""); bell.classList.toggle("ring",!!n); }
   if(n&&l[0].at>rang){ rang=l[0].at; toast("🔔 رسالة جديدة من جِسر"); } }
 setInterval(paintBell,1000);
-ACT.bell=()=>{ const l=bellList(); $("dlg").innerHTML=`<h2>🔔 رسائل من جِسر</h2>${l.slice(0,30).map(x=>`<div class="item"><span class="grow">${e(x.t)}<br><span class="mute">${fmtDay(dayIn(tzOf(me),x.at))} ${clockIn(tzOf(me),x.at)}</span></span></div>`).join("")||"<p>مفيش رسائل لسه.</p>"}<p>${btn("close","تمام","","pri")}</p>`; $("dlg").showModal(); if(l[0]){ store("bellSeen-"+me,String(l[0].at)); mySet({saw:l[0].at}); } paintBell(); };
+ACT.bell=()=>{ const l=bellList(); $("dlg").innerHTML=`<h2>🔔 رسائل من جِسر</h2>${l.slice(0,30).map(x=>`<div class="item"><span class="grow">${e(x.t)}<br><span class="mute">${fmtDay(dayIn(tzOf(me),x.at))} ${clockIn(tzOf(me),x.at)}</span></span></div>`).join("")||"<p>مفيش رسائل لسه.</p>"}<p>${btn("close","تمام","","pri")} ${btn("check","فحص الاتصال")}</p><p id="chk" class="mute" style="white-space:pre-line"></p>`; $("dlg").showModal(); if(l[0]){ store("bellSeen-"+me,String(l[0].at)); mySet({saw:l[0].at}); } paintBell(); };
 document.head.insertAdjacentHTML("beforeend",`<style>#bell{position:relative;justify-self:end;width:48px;height:48px;border-radius:50%;padding:0;font-size:1.4rem}#bell b{position:absolute;top:-4px;right:-4px;background:#e11d48;color:#fff;border-radius:99px;font-size:.7rem;padding:0 6px}#bell.ring{animation:jRing 1.2s ease-in-out infinite}@keyframes jRing{10%,30%{rotate:14deg}20%,40%{rotate:-14deg}50%{rotate:0deg}}body.zen #bell{display:none}</style>`);
 /* ───── متابعة الجلسات وقفل المتجر ───── */
 document.addEventListener("visibilitychange",()=>{ if(!fz||fz.brk||!fz.end) return; if(document.hidden) fz.hid=Date.now(); else if(fz.hid){ fz.away=(fz.away||0)+Date.now()-fz.hid; delete fz.hid; } keepFz(); });
