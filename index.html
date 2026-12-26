@@ -167,7 +167,9 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG || {};
 const DEMO = !FIREBASE_CONFIG.apiKey;
 const OWNER = 3637753783;
 var ADM={}, admErr="";
-const APPV=11;
+function admCached(){ try{ return JSON.parse(localStorage.getItem("jisr-adm"))||{}; }catch{ return {}; } }
+function admKeep(){ try{ localStorage.setItem("jisr-adm",JSON.stringify(ADM)); }catch{} }
+const APPV=14;
 
 /* ───── ثوابت ───── */
 const CITIES = {
@@ -229,7 +231,7 @@ function demoDb(){
     now:()=>Date.now(), synced:()=>true, watch(){ rstate={}; keep(); }, peek(){}, del:{__op:"del"}, inc:n=>({__op:"inc",n}),
     set(p,d){ all[p]=merge(all[p]||{},d); keep(); },
     save(p,d){ all[p]=merge(all[p]||{},d); keep(); return Promise.resolve(); },
-    pull(p){ return Promise.resolve(all[p]||null); },
+    pullAdm(){ return Promise.resolve(null); },
     remove(p){ delete all[p]; keep(); },
     start(){ me="a"; ready=true;
       all["users/a"]??={name:"أنا",city:"المنوفية",cur:"egm",goal:360,subjects:PRESETS.egm.s,exam:"2027-06-26"};
@@ -265,7 +267,7 @@ async function fireDb(){
     room="all"; groups={}; rstate={}; last={}; oldOk=false; peeked.clear(); db.watch();
     listen(fs.collection("rooms").where("m","array-contains",me),q=>{ q.docs.forEach(d=>groups[d.id]=d.data()); });
     listen(fs.collection("board").orderBy("at"),q=>{ board=rows(q); });
-    ADM={}; subs.push(fs.collection("admin").onSnapshot(q=>{ ADM=Object.fromEntries(q.docs.map(d=>[d.id,d.data()])); changed(); },err=>{ admErr=err.code; console.warn("admin",err.code); changed(); }));
+    ADM=admCached(); subs.push(fs.collection("admin").onSnapshot(q=>{ if(q.metadata.fromCache&&!q.docs.length) return; ADM=Object.fromEntries(q.docs.map(d=>[d.id,d.data()])); admKeep(); changed(); },err=>{ admErr=err.code; console.warn("admin",err.code); changed(); }));
     listen(fs.collection("inbox"),q=>{ inbox=rows(q); });
     subs.push(fs.collection("notes/"+me+"/items").onSnapshot(q=>{ notes={[me]:Object.fromEntries(q.docs.map(d=>[d.id,d.data()]))}; changed(); },
       err=>{ console.error(err); toast("ملاحظاتي محتاجة قاعدة Firestore الجديدة."); }));
@@ -289,7 +291,7 @@ async function fireDb(){
       first=false; changed(); },soft)); },
     set(p,d){ fs.doc(p).set(d,{merge:true}).catch(fail); },
     save:(p,d)=>fs.doc(p).set(d,{merge:true}),
-    pull:p=>fs.doc(p).get({source:"server"}).then(x=>x.data()||null),
+    pullAdm:()=>fs.collection("admin").get({source:"server"}).then(q=>Object.fromEntries(q.docs.map(d=>[d.id,d.data()]))),
     remove(p){ fs.doc(p).delete().catch(fail); },
     out:()=>auth.signOut(), start(){} };
 }
@@ -1976,7 +1978,7 @@ function admSave(u,patch,what,note){ if(!isAdmin()||!can()) return;
   if(note) patch={...patch,bell:{[uid()]:{at:Date.now(),t:note}}};
   toast("اتبعت ✓");
   logAdd([{at:Date.now(),u,t:what}]);
-  db.save("admin/"+u,patch).then(()=>{ render(); },
+  db.save("admin/"+u,patch).then(()=>{ toast("اتثبّت على السيرفر ✓"); render(); },
     err=>toast(err.code==="permission-denied"?"الأمر اترفض: انشر قواعد Firebase الجديدة.":"الأمر متبعتش ("+err.code+")")); }
 const opened=new Set(), moved=new Set();
 document.addEventListener("toggle",ev=>{ const u=ev.target.dataset?.u; if(u) opened[ev.target.open?"add":"delete"](u); },true);
@@ -1986,7 +1988,7 @@ PAGES.admin=()=>{
   if(!isAdmin()) return PAGES.home();
   for(const u in ADM) if(ADM[u].log&&!moved.has(u)){ moved.add(u); logAdd(Object.values(ADM[u].log).map(l=>({...l,u}))); db.set("admin/"+u,{log:db.del}); }
   const all=Object.keys(users).sort((a,b)=>balance(b)-balance(a)), top=Math.max(1,...all.map(weekMin));
-  return (admErr?card("⚠️ الأوامر مش هتوصل",`<p>Firebase رافض قسم لوحة التحكم (${e(admErr)}). انشر القواعد اللي فيها match /admin وبعدين حدّث الصفحة.</p>`,"","wide"):"")+card("🩺 فحص الوصول",`<p>المشروع ${e(proj())} · نسختك رقم ${APPV}${DEMO?" · ⚠️ وضع تجربة: مفيش حاجة هتوصل لحد":""}</p>${others().map(u=>`<p>${e(nameOf(u))}: ${P(u).ver===APPV?"✅ على النسخة الجديدة":"❌ لسه على نسخة قديمة (أو مفتحش الموقع)، مش هيوصله حاجة"}${P(u).admErr?" · ❌ موبايله مش قادر يقرا: "+e(P(u).admErr):""}<br><span class="mute">الحساب ${who(u)} · ${receipt(u)}</span></p>`).join("")}${btn("admTest","اختبر الإرسال","","pri")}<p id="testOut" style="white-space:pre-line">${e(testMsg)}</p>`,"","wide")+card("🛠️ لوحة التحكم",all.map(u=>`<div class="item"><span class="grow"><b>${e(nameOf(u))}</b><br><span class="mute">${state(u)} · الأسبوع ${hrs(weekMin(u))}</span><span class="bar" style="display:block"><i style="width:${weekMin(u)/top*100}%"></i></span></span><b>${balance(u)} 🪙</b></div>`).join("")+`<div class="row">${btn("admAll","رسالة للكل","","pri")}${btn("admGift","مكافأة للكل")}${btn("admCsv","نزّل تقرير")}</div>`,"","wide")
+  return (admErr?card("⚠️ الأوامر مش هتوصل",`<p>Firebase رافض قسم لوحة التحكم (${e(admErr)}). انشر القواعد اللي فيها match /admin وبعدين حدّث الصفحة.</p>`,"","wide"):"")+card("🛠️ لوحة التحكم",`<div class="stats"><div><b>${all.filter(u=>studied(today(u),u)>0).length}/${all.length}</b>ذاكروا النهارده</div><div><b>${hrs(all.reduce((n,u)=>n+studied(today(u),u),0))}</b>مجموع النهارده</div><div><b>${all.filter(u=>P(u).live?.until>Date.now()).length}</b>بيذاكروا دلوقتي</div></div>`+all.map(u=>`<div class="item"><span class="grow"><b>${e(nameOf(u))}</b><br><span class="mute">${state(u)} · الأسبوع ${hrs(weekMin(u))}</span><span class="bar" style="display:block"><i style="width:${weekMin(u)/top*100}%"></i></span></span><b>${balance(u)} 🪙</b></div>`).join("")+`<div class="row">${btn("admAll","رسالة للكل","","pri")}${btn("admGift","مكافأة للكل")}${btn("admCsv","نزّل تقرير")}${lastGive()?btn("admUndo","↩️ تراجع عن آخر رصيد"):""}</div>`,"","wide")
   + card("",`<div class="row">${all.map(u=>btn("admPick",e(nameOf(u)),u,u===sel_(all)?"pri":"")).join("")}</div>`,"","wide")
   + all.filter(u=>u===sel_(all)).map(u=>{ const a=ADM[u]||{}, buys=list("buy",u);
     return card(e(nameOf(u)),`<p>الرصيد <b>${balance(u)}</b> · النهارده ${hrs(studied(today(u),u))} · الكل ${hrs(totalMin(u))}</p>
@@ -1997,29 +1999,34 @@ PAGES.admin=()=>{
     <details data-u="m-${e(u)}" ${opened.has("m-"+u)?"open":""}><summary>رسائلك ليه (${Object.keys(a.bell||{}).length})</summary>${Object.entries(a.bell||{}).sort((x,y)=>y[1].at-x[1].at).map(([id,x])=>`<div class="row between"><span class="grow">${e(x.t)}</span>${btn("admDel","احذف",u+"|"+id)}</div>`).join("")||'<p class="mute">مفيش رسائل، وأي رسالة هتفضل لحد ما تحذفها.</p>'}${Object.keys(a.bell||{}).length?btn("admClear","احذف كل رسائله",u):""}</details>
     <p class="mute">بضغطة واحدة:</p><div class="row">${[10,50,-10,-50].map(n=>btn("admQuick",(n>0?"+":"−")+Math.abs(n),u+"|"+n)).join("")}${TPL.map((t,i)=>btn("admTpl",t,u+"|"+i)).join("")}</div>
     <div class="row">${btn("admPoints","زوّد / اخصم",u,"pri")}${btn("admSet","حدد الرصيد",u)}${btn("admTime","وقت يوم تاني",u+"|")}${btn("admZero","صفّر النهارده",u)}${btn("admCap","أقصى جلسة: "+(a.cap||240)+" د",u)}${btn("admShop",a.noShop?"افتح المتجر":"اقفل المتجر",u)}${btn("admMsg","رسالة",u)}</div>`); }).join("")
-  + card("سجل تعديلاتك (على جهازك بس)",logGet().slice(0,20).map(l=>`<p class="mute">${fmtDay(dayIn("Africa/Cairo",l.at))} · ${e(nameOf(l.u))}: ${e(l.t)}</p>`).join("")||`<p class="mute">لسه فاضي.</p>`,"","wide");
+  + card("سجل تعديلاتك (على جهازك بس)",logGet().slice(0,20).map(l=>`<p class="mute">${fmtDay(dayIn("Africa/Cairo",l.at))} · ${e(nameOf(l.u))}: ${e(l.t)}</p>`).join("")||`<p class="mute">لسه فاضي.</p>`,"","wide")
+  +`<details class="wide" data-u="diag" ${opened.has("diag")?"open":""}><summary>🩺 فحص الوصول</summary>`+card("🩺 فحص الوصول",`<p>المشروع ${e(proj())} · نسختك رقم ${APPV}${DEMO?" · ⚠️ وضع تجربة: مفيش حاجة هتوصل لحد":""}</p>${others().map(u=>`<p>${e(nameOf(u))}: ${P(u).ver===APPV?"✅ على النسخة الجديدة":"❌ لسه على نسخة قديمة (أو مفتحش الموقع)، مش هيوصله حاجة"}${P(u).admErr?" · ❌ موبايله مش قادر يقرا: "+e(P(u).admErr):""}<br><span class="mute">الحساب ${who(u)} · ${receipt(u)}</span></p>`).join("")}${btn("admTest","اختبر الإرسال","","pri")}<p id="testOut" style="white-space:pre-line">${e(testMsg)}</p>`,"","wide")+`</details>`;
 };
 const sessions=u=>lastDays(7,u).flatMap(d=>Object.entries(dayDoc(d,u).ses||{}).map(([id,x])=>({...x,id,d}))).sort((a,b)=>b.at-a.at).slice(0,15);
 const because=w=>w&&w.trim()?" السبب: "+w.trim():"";
 const pointsNote=(n,w)=>"تم "+(n>0?"زيادة ":"خصم ")+Math.abs(n)+" نقطة "+(n>0?"لرصيدك.":"من رصيدك.")+because(w);
+function give(u,n,what,why,batch){ n=Math.max(n,-Math.max(0,balance(u))); if(!n) return toast("رصيده صفر أصلًا.");
+  const list_=batch||[]; list_.push({u,n}); store("undo",JSON.stringify(list_)); admSave(u,{pts:db.inc(n)},what||((n>0?"+":"")+n+" نقطة"),pointsNote(n,why)); }
+const lastGive=()=>{ try{ const x=JSON.parse(store("undo")); return x?[].concat(x):null; }catch{ return null; } };
 const setTime=(u,day,m,why,extra={})=>admSave(u,{adj:{[day]:m-rawMin(day,u)},...extra},"وقت "+day+" = "+m+" د",`تم تعديل وقت مذاكرتك يوم ${fmtDay(day)} من ${Math.round(studied(day,u))} إلى ${m} دقيقة.`+because(why));
 const send_=(u,m)=>admSave(u,{},"رسالة: "+m,m);
 Object.assign(ACT,{
   admTime:v=>{ const [u,d]=v.split("|"); ask("وقت "+e(nameOf(u)),[["day","اليوم","date",d||today(u)],["got","إجمالي الدقايق الصح","number",d?Math.round(studied(d,u)):""],["why","السبب (هيوصله)"]],o=>{ const m=Math.round(+o.got); if(o.day&&m>=0&&m<=1440) setTime(u,o.day,m,o.why); else toast("الدقايق من 0 لـ 1440."); }); },
   admZero:u=>ask("تصفّر وقت النهارده لـ "+e(nameOf(u))+"؟",[["why","السبب (هيوصله)"]],o=>setTime(u,today(u),0,o.why),"صفّر"),
-  admPoints:u=>ask("رصيد "+e(nameOf(u)),[["op","العملية","select",[["1","زوّد"],["-1","اخصم"]]],["got","كام نقطة","number"],["why","السبب (هيوصله)"]],o=>{ const n=Math.round(+o.got)*+o.op; if(n) admSave(u,{pts:db.inc(n)},(n>0?"+":"")+n+" نقطة "+o.why,pointsNote(n,o.why)); }),
-  admSet:u=>ask("رصيد "+e(nameOf(u)),[["got","الرصيد يبقى كام","number",Math.max(0,balance(u))],["why","السبب (هيوصله)"]],o=>{ const t=Math.round(+o.got), n=t-balance(u); if(t>=0&&n) admSave(u,{pts:db.inc(n)},"الرصيد = "+t,pointsNote(n,o.why)); }),
+  admPoints:u=>ask("رصيد "+e(nameOf(u)),[["op","العملية","select",[["1","زوّد"],["-1","اخصم"]]],["got","كام نقطة","number"],["why","السبب (هيوصله)"]],o=>{ const n=Math.round(+o.got)*+o.op; if(n) give(u,n,"",o.why); }),
+  admSet:u=>ask("رصيد "+e(nameOf(u)),[["got","الرصيد يبقى كام","number",Math.max(0,balance(u))],["why","السبب (هيوصله)"]],o=>{ const t=Math.round(+o.got), n=t-balance(u); if(t>=0&&n) give(u,n,"الرصيد = "+t,o.why); }),
   admCap:u=>ask("أقصى دقايق للجلسة لـ "+e(nameOf(u)),[["got","من 10 لـ 240","number",ADM[u]?.cap||240]],o=>{ const n=Math.round(+o.got); if(n>=10&&n<=240) admSave(u,{cap:n},"أقصى جلسة "+n+" د","أقصى مدة لجلسة المذاكرة بقت "+n+" دقيقة."); else toast("من 10 لـ 240."); }),
   admShop:u=>{ const on=!ADM[u]?.noShop; admSave(u,{noShop:on},on?"قفل المتجر":"فتح المتجر",on?"المتجر اتقفل عندك مؤقتًا.":"المتجر اتفتح تاني."); },
   admVoid:v=>{ const [u,d,id]=v.split("|"), x=dayDoc(d,u).ses?.[id]; if(!x) return; ask("تلغي جلسة "+x.m+" دقيقة؟",[["why","السبب (هيوصله)"]],o=>setTime(u,d,Math.max(0,Math.round(studied(d,u))-x.m),o.why,{void:{[id]:true}}),"الغي الجلسة"); },
   admMsg:u=>ask("رسالة لـ "+e(nameOf(u))+" (باسم جِسر)",[["m","الرسالة","area",""]],o=>{ if(o.m.trim()) send_(u,o.m.trim()); }),
   admPick:u=>{ picked=u; render(true); },
-  admQuick:v=>{ const [u,n]=v.split("|"); admSave(u,{pts:db.inc(+n)},n+" نقطة",pointsNote(+n)); },
+  admQuick:v=>{ const [u,n]=v.split("|"); give(u,+n); },
+  admUndo:()=>{ const l=lastGive(); if(!l) return; ask("تتراجع عن "+l.map(x=>(x.n>0?"+":"")+x.n+" لـ "+e(nameOf(x.u))).join("، ")+"؟",[],()=>{ store("undo",""); l.forEach(x=>admSave(x.u,{pts:db.inc(-x.n)},"تراجع عن "+x.n,pointsNote(-x.n,"تصحيح"))); },"تراجع"); },
   admTpl:v=>{ const [u,i]=v.split("|"); send_(u,TPL[i]); },
   admDel:v=>{ const [u,id]=v.split("|"); db.set("admin/"+u,{bell:{[id]:db.del}}); toast("اتحذفت ✓"); },
   admClear:u=>ask("تحذف كل رسائلك لـ "+e(nameOf(u))+"؟",[],()=>{ const ids=Object.keys(ADM[u]?.bell||{}); if(ids.length) db.set("admin/"+u,{bell:Object.fromEntries(ids.map(i=>[i,db.del]))}); },"احذف"),
   admAll:()=>ask("رسالة للكل باسم جِسر",[["m","الرسالة","area",""]],o=>{ if(o.m.trim()) others().forEach(u=>send_(u,o.m.trim())); }),
-  admGift:()=>ask("مكافأة لكل صحابك",[["got","كام نقطة","number"],["why","السبب (هيوصلهم)"]],o=>{ const n=Math.round(+o.got); if(n>0) others().forEach(u=>admSave(u,{pts:db.inc(n)},"مكافأة "+n,pointsNote(n,o.why))); }),
+  admGift:()=>ask("مكافأة لكل صحابك",[["got","كام نقطة","number"],["why","السبب (هيوصلهم)"]],o=>{ const n=Math.round(+o.got); const batch=[]; if(n>0) others().forEach(u=>give(u,n,"مكافأة "+n,o.why,batch)); }),
   admCsv:()=>{ const q=x=>'"'+String(x).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
     const rows=[["الاسم","الرصيد","اليوم","الدقايق"],...Object.keys(users).flatMap(u=>lastDays(30,u).map(d=>[nameOf(u),balance(u),d,studied(d,u)]))];
     const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv"})); a.download="study-report.csv"; a.click(); }
@@ -2046,11 +2053,11 @@ setInterval(update,300000); setTimeout(update,5000);
 /* ───── قراءة مباشرة من السيرفر (احتياطي للتحديث التلقائي) ───── */
 const stable=o=>JSON.stringify(o,(k,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort()):v);
 const who=u=>String(u).slice(0,6), proj=()=>FIREBASE_CONFIG.projectId||"تجربة";
-const pullMine=()=>db.pull("admin/"+me).then(d=>{ if(d&&stable(d)!==stable(ADM[me])){ ADM[me]=d; render(); } return d; });
-setInterval(()=>{ if(me&&ready&&!document.hidden) pullMine().catch(()=>{}); },60000);
-ACT.check=()=>{ const out=$("chk"), head=`نسخة ${APPV} · المشروع ${proj()} · الحساب ${who(me)}`; out.textContent=head+"\n⏳ بقرا من السيرفر…";
-  pullMine().then(d=>{ out.textContent=head+"\n"+(d?`✅ وصل: ${Object.keys(d.bell||{}).length} رسالة، وتعديل رصيد ${d.pts||0}`:"⚠️ مفيش أي حاجة متسجلة للحساب ده على السيرفر"); },
-    err=>{ out.textContent=head+"\n❌ "+(err.code||err.message); }); };
+let pulling=false;
+function pullNow(){ if(!me||!ready||document.hidden||pulling) return; pulling=true;
+  db.pullAdm().then(d=>{ if(d&&stable(d)!==stable(ADM)){ ADM=d; admKeep(); admErr=""; render(); paintBell(); } }).catch(err=>console.warn("admin",err.code)).finally(()=>pulling=false); }
+setInterval(pullNow,30000); [1500,4000].forEach(t=>setTimeout(pullNow,t));
+document.addEventListener("visibilitychange",pullNow); addEventListener("online",pullNow);
 /* ───── السرعة ───── */
 var picked=""; const TPL=["يلا ذاكر 📚","عاش، كمّل كده 👏","شغّل المؤقت دلوقتي ⏱️"];
 function sel_(all){ return all.includes(picked)?picked:all.find(u=>u!==me)||me; }
@@ -2068,7 +2075,7 @@ function paintBell(){ const l=bellList(), n=l.filter(x=>x.at>+(store("bellSeen-"
   if(sig!==bellSig){ bellSig=sig; bell.innerHTML="🔔"+(n?`<b>${n}</b>`:""); bell.classList.toggle("ring",!!n); }
   if(n&&l[0].at>rang){ rang=l[0].at; toast("🔔 رسالة جديدة من جِسر"); } }
 setInterval(paintBell,1000);
-ACT.bell=()=>{ const l=bellList(); $("dlg").innerHTML=`<h2>🔔 رسائل من جِسر</h2>${l.slice(0,30).map(x=>`<div class="item"><span class="grow">${e(x.t)}<br><span class="mute">${fmtDay(dayIn(tzOf(me),x.at))} ${clockIn(tzOf(me),x.at)}</span></span></div>`).join("")||"<p>مفيش رسائل لسه.</p>"}<p>${btn("close","تمام","","pri")} ${btn("check","فحص الاتصال")}</p><p id="chk" class="mute" style="white-space:pre-line"></p>`; $("dlg").showModal(); if(l[0]){ store("bellSeen-"+me,String(l[0].at)); mySet({saw:l[0].at}); } paintBell(); };
+ACT.bell=()=>{ const l=bellList(); $("dlg").innerHTML=`<h2>🔔 رسائل من جِسر</h2>${l.slice(0,30).map(x=>`<div class="item"><span class="grow">${e(x.t)}<br><span class="mute">${fmtDay(dayIn(tzOf(me),x.at))} ${clockIn(tzOf(me),x.at)}</span></span></div>`).join("")||"<p>مفيش رسائل لسه.</p>"}<p>${btn("close","تمام","","pri")}</p>`; $("dlg").showModal(); if(l[0]){ store("bellSeen-"+me,String(l[0].at)); mySet({saw:l[0].at}); } paintBell(); };
 document.head.insertAdjacentHTML("beforeend",`<style>#bell{position:relative;justify-self:end;width:48px;height:48px;border-radius:50%;padding:0;font-size:1.4rem}#bell b{position:absolute;top:-4px;right:-4px;background:#e11d48;color:#fff;border-radius:99px;font-size:.7rem;padding:0 6px}#bell.ring{animation:jRing 1.2s ease-in-out infinite}@keyframes jRing{10%,30%{rotate:14deg}20%,40%{rotate:-14deg}50%{rotate:0deg}}body.zen #bell{display:none}</style>`);
 /* ───── متابعة الجلسات وقفل المتجر ───── */
 document.addEventListener("visibilitychange",()=>{ if(!fz||fz.brk||!fz.end) return; if(document.hidden) fz.hid=Date.now(); else if(fz.hid){ fz.away=(fz.away||0)+Date.now()-fz.hid; delete fz.hid; } keepFz(); });
