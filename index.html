@@ -167,6 +167,7 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG || {};
 const DEMO = !FIREBASE_CONFIG.apiKey;
 const OWNER = 3637753783;
 var ADM={}, admErr="";
+const APPV=7;
 
 /* ───── ثوابت ───── */
 const CITIES = {
@@ -1986,7 +1987,7 @@ PAGES.admin=()=>{
   if(!isAdmin()) return PAGES.home();
   for(const u in ADM) if(ADM[u].log&&!moved.has(u)){ moved.add(u); logAdd(Object.values(ADM[u].log).map(l=>({...l,u}))); db.set("admin/"+u,{log:db.del}); }
   const all=Object.keys(users).sort((a,b)=>balance(b)-balance(a)), top=Math.max(1,...all.map(weekMin));
-  return (admErr?card("⚠️ الأوامر مش هتوصل",`<p>Firebase رافض قسم لوحة التحكم (${e(admErr)}). انشر القواعد اللي فيها match /admin وبعدين حدّث الصفحة.</p>`,"","wide"):"")+card("🛠️ لوحة التحكم",all.map(u=>`<div class="item"><span class="grow"><b>${e(nameOf(u))}</b><br><span class="mute">${state(u)} · الأسبوع ${hrs(weekMin(u))}</span><span class="bar" style="display:block"><i style="width:${weekMin(u)/top*100}%"></i></span></span><b>${balance(u)} 🪙</b></div>`).join("")+`<div class="row">${btn("admAll","رسالة للكل","","pri")}${btn("admGift","مكافأة للكل")}${btn("admCsv","نزّل تقرير")}</div>`,"","wide")
+  return (admErr?card("⚠️ الأوامر مش هتوصل",`<p>Firebase رافض قسم لوحة التحكم (${e(admErr)}). انشر القواعد اللي فيها match /admin وبعدين حدّث الصفحة.</p>`,"","wide"):"")+card("🩺 فحص الوصول",`<p>نسختك رقم ${APPV}${DEMO?" · ⚠️ وضع تجربة: مفيش حاجة هتوصل لحد":""}</p>${others().map(u=>`<p>${e(nameOf(u))}: ${P(u).ver===APPV?"✅ على النسخة الجديدة":"❌ لسه على نسخة قديمة، مش هيوصله حاجة"}</p>`).join("")}${btn("admTest","اختبر الإرسال","","pri")}<p id="testOut" style="white-space:pre-line">${e(testMsg)}</p>`,"","wide")+card("🛠️ لوحة التحكم",all.map(u=>`<div class="item"><span class="grow"><b>${e(nameOf(u))}</b><br><span class="mute">${state(u)} · الأسبوع ${hrs(weekMin(u))}</span><span class="bar" style="display:block"><i style="width:${weekMin(u)/top*100}%"></i></span></span><b>${balance(u)} 🪙</b></div>`).join("")+`<div class="row">${btn("admAll","رسالة للكل","","pri")}${btn("admGift","مكافأة للكل")}${btn("admCsv","نزّل تقرير")}</div>`,"","wide")
   + all.map(u=>{ const a=ADM[u]||{}, buys=list("buy",u);
     return card(e(nameOf(u)),`<p>الرصيد <b>${balance(u)}</b> · النهارده ${hrs(studied(today(u),u))} · الكل ${hrs(totalMin(u))}</p>
     <p class="mute">هدايا وصناديق ${list("chest",u).reduce((n,x)=>n+x.pts,0)} · مشتريات ${buys.reduce((n,x)=>n+x.price,0)} (${buys.length}) · تعديلك ${admPts(u)}</p>
@@ -2023,6 +2024,13 @@ ACT.frameOff=()=>{ mySet({frame:""}); setTimeout(paintFrame,50); };
 document.addEventListener("change",ev=>{ if(ev.target.id==="frameIn"){ mySet({frame:ev.target.value}); setTimeout(paintFrame,50); } });
 document.head.insertAdjacentHTML("beforeend",`<style>html[data-frame] :is(.card,.item,.tiles a,.tiles i,.sgrid span,nav,.who,.coins,.acts,.face:not(.gold,.fire,.rain),#fab,#petFab){border:2px solid var(--frame)!important}</style>`);
 
+/* ───── فحص الوصول ───── */
+var testMsg="";
+setInterval(()=>{ if(me&&ready&&users[me]&&P().ver!==APPV) mySet({ver:APPV}); },3000);
+ACT.admTest=()=>{ const say=t=>{ testMsg=t; render(true); }; if(DEMO) return say("❌ الموقع شغال في وضع التجربة: ملف config.js مش موجود جنب index.html.");
+  say("⏳ بختبر…"); const slow=setTimeout(()=>say("❌ السيرفر مردش. اتأكد من النت."),10000);
+  db.save("admin/"+me,{ping:Date.now()}).then(()=>{ clearTimeout(slow); say("✅ القواعد تمام والأوامر بتتحفظ على السيرفر."); },
+    err=>{ clearTimeout(slow); say(err.code==="permission-denied"?"❌ Firebase رافض: القواعد اللي فيها match /admin مش منشورة، أو الإيميل اللي فيها غير إيميلك.":"❌ خطأ: "+err.code); }); };
 /* ───── الجرس ───── */
 const bellList=()=>Object.values(ADM[me]?.bell||{}).sort((a,b)=>b.at-a.at);
 const bell=document.createElement("button"); bell.type="button"; bell.dataset.a="bell"; bell.id="bell"; bell.setAttribute("aria-label","رسائل جِسر"); $("app").prepend(bell);
