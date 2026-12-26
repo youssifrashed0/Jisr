@@ -167,7 +167,7 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG || {};
 const DEMO = !FIREBASE_CONFIG.apiKey;
 const OWNER = 3637753783;
 var ADM={}, admErr="";
-const APPV=9;
+const APPV=11;
 
 /* ───── ثوابت ───── */
 const CITIES = {
@@ -241,13 +241,14 @@ function demoDb(){
 
 async function fireDb(){
   const V="https://www.gstatic.com/firebasejs/10.12.2/firebase-";
-  for(const m of ["app","auth","firestore"]) await new Promise((ok,no)=>{const s=document.createElement("script");s.src=V+m+"-compat.js";s.onload=ok;s.onerror=no;document.head.append(s);});
+  const lib=m=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=V+m+"-compat.js";s.onload=ok;s.onerror=no;document.head.append(s);});
+  await lib("app"); await Promise.all([lib("auth"),lib("firestore")]);
   firebase.initializeApp(FIREBASE_CONFIG);
   const auth=firebase.auth(), fs=firebase.firestore(), FV=firebase.firestore.FieldValue;
   await fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
   let subs=[]; const got=new Set();
   const listen=(q,fn)=>subs.push(q.onSnapshot({includeMetadataChanges:true},s=>{fn(s);changed();},fail));
-  const rows=q=>q.docs.map(d=>({...d.data(),id:d.id}));
+  const rows=q=>q.docs.map(d=>({...d.data({serverTimestamps:"estimate"}),id:d.id}));
   auth.onAuthStateChanged(u=>{
     subs.forEach(f=>f()); subs=[]; got.clear(); users={}; data={}; chat=[]; inbox=[]; board=[]; notes={}; ready=false; me=u?.uid||null; myEmail=u?.email||"";
     if(!u){ signedIn(false); return; }
@@ -1402,12 +1403,7 @@ Object.assign(ACT,{
 cipher:v=>{const w=document.getElementById("cz"+v).value.trim().toUpperCase();if(H(w)!==P[v][4])return toast("إجابة غير صحيحة، حاول تاني");found[v]=code(+v);render(true)},
 redeemCode:()=>{if(!can())return;const el=document.getElementById("codeIn"),i=P.findIndex((p,j)=>code(j)===el.value.trim().toUpperCase());if(i<0)return toast("الكود غير صحيح");if(data[me]?.["code-"+i])return toast("استخدمت الكود ده قبل كده");itemSet("code-"+i,{k:"chest",pts:P[i][3],at:Date.now()});el.value="";toast("🎉 اتضاف "+P[i][3]+" لرصيدك")}});
 
-/* حذف رسائل أول أمس وما قبلها */
-const gone=new Set();
-setInterval(()=>{if(!ready)return;const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-1);
-const old=chat.filter(m=>+m.at&&+m.at<d.getTime());if(!old.length)return;
-old.forEach(m=>{if(m.u===me&&m.id&&!gone.has(m.id)){gone.add(m.id);db.remove(mPath(m.id))}});
-chat=chat.filter(m=>!old.includes(m));render()},5000);
+
 })();
 ;(()=>{
 const day=(d,n)=>new Date(Date.parse(d+"T12:00Z")+n*864e5).toISOString().slice(0,10);
@@ -1978,8 +1974,9 @@ const logGet=()=>{ try{ return JSON.parse(store("alog"))||[]; }catch{ return [];
 const logAdd=l=>store("alog",JSON.stringify([...l,...logGet()].sort((a,b)=>b.at-a.at).slice(0,100)));
 function admSave(u,patch,what,note){ if(!isAdmin()||!can()) return;
   if(note) patch={...patch,bell:{[uid()]:{at:Date.now(),t:note}}};
-  toast("جاري الإرسال…");
-  db.save("admin/"+u,patch).then(()=>{ logAdd([{at:Date.now(),u,t:what}]); toast("اتحفظ على السيرفر ✓ (الاستلام ظاهر في فحص الوصول)"); render(true); },
+  toast("اتبعت ✓");
+  logAdd([{at:Date.now(),u,t:what}]);
+  db.save("admin/"+u,patch).then(()=>{ render(); },
     err=>toast(err.code==="permission-denied"?"الأمر اترفض: انشر قواعد Firebase الجديدة.":"الأمر متبعتش ("+err.code+")")); }
 const opened=new Set(), moved=new Set();
 document.addEventListener("toggle",ev=>{ const u=ev.target.dataset?.u; if(u) opened[ev.target.open?"add":"delete"](u); },true);
@@ -1990,12 +1987,15 @@ PAGES.admin=()=>{
   for(const u in ADM) if(ADM[u].log&&!moved.has(u)){ moved.add(u); logAdd(Object.values(ADM[u].log).map(l=>({...l,u}))); db.set("admin/"+u,{log:db.del}); }
   const all=Object.keys(users).sort((a,b)=>balance(b)-balance(a)), top=Math.max(1,...all.map(weekMin));
   return (admErr?card("⚠️ الأوامر مش هتوصل",`<p>Firebase رافض قسم لوحة التحكم (${e(admErr)}). انشر القواعد اللي فيها match /admin وبعدين حدّث الصفحة.</p>`,"","wide"):"")+card("🩺 فحص الوصول",`<p>المشروع ${e(proj())} · نسختك رقم ${APPV}${DEMO?" · ⚠️ وضع تجربة: مفيش حاجة هتوصل لحد":""}</p>${others().map(u=>`<p>${e(nameOf(u))}: ${P(u).ver===APPV?"✅ على النسخة الجديدة":"❌ لسه على نسخة قديمة (أو مفتحش الموقع)، مش هيوصله حاجة"}${P(u).admErr?" · ❌ موبايله مش قادر يقرا: "+e(P(u).admErr):""}<br><span class="mute">الحساب ${who(u)} · ${receipt(u)}</span></p>`).join("")}${btn("admTest","اختبر الإرسال","","pri")}<p id="testOut" style="white-space:pre-line">${e(testMsg)}</p>`,"","wide")+card("🛠️ لوحة التحكم",all.map(u=>`<div class="item"><span class="grow"><b>${e(nameOf(u))}</b><br><span class="mute">${state(u)} · الأسبوع ${hrs(weekMin(u))}</span><span class="bar" style="display:block"><i style="width:${weekMin(u)/top*100}%"></i></span></span><b>${balance(u)} 🪙</b></div>`).join("")+`<div class="row">${btn("admAll","رسالة للكل","","pri")}${btn("admGift","مكافأة للكل")}${btn("admCsv","نزّل تقرير")}</div>`,"","wide")
-  + all.map(u=>{ const a=ADM[u]||{}, buys=list("buy",u);
+  + card("",`<div class="row">${all.map(u=>btn("admPick",e(nameOf(u)),u,u===sel_(all)?"pri":"")).join("")}</div>`,"","wide")
+  + all.filter(u=>u===sel_(all)).map(u=>{ const a=ADM[u]||{}, buys=list("buy",u);
     return card(e(nameOf(u)),`<p>الرصيد <b>${balance(u)}</b> · النهارده ${hrs(studied(today(u),u))} · الكل ${hrs(totalMin(u))}</p>
     <p class="mute">هدايا وصناديق ${list("chest",u).reduce((n,x)=>n+x.pts,0)} · مشتريات ${buys.reduce((n,x)=>n+x.price,0)} (${buys.length}) · تعديلك ${admPts(u)}</p>
     <details data-u="${e(u)}" ${opened.has(u)?"open":""}><summary>آخر 7 أيام</summary>${lastDays(7,u).reverse().map(d=>{ const adj=a.adj?.[d]||0;
       return `<div class="row between"><span>${fmtDay(d)}</span><span class="grow"><b>${hrs(studied(d,u))}</b> <span class="mute">${adj?"تعديل "+adj+" د":""}${rawMin(d,u)>600?" ⚠️":""}</span></span>${btn("admTime","عدّل",u+"|"+d)}</div>`; }).join("")}</details>
     <details data-u="s-${e(u)}" ${opened.has("s-"+u)?"open":""}><summary>جلسات المؤقت</summary>${sessions(u).map(x=>`<div class="row between"><span class="grow">${fmtDay(x.d)} ${clockIn(tzOf(u),x.at)} · <b>${x.m} د</b> <span class="mute">${x.away>x.m/2?"⚠️ بره الموقع "+x.away+" د":x.away?"بره الموقع "+x.away+" د":""}</span></span>${a.void?.[x.id]?'<span class="pill">اتلغت</span>':btn("admVoid","الغي",u+"|"+x.d+"|"+x.id)}</div>`).join("")||'<p class="mute">مفيش جلسات لسه.</p>'}</details>
+    <details data-u="m-${e(u)}" ${opened.has("m-"+u)?"open":""}><summary>رسائلك ليه (${Object.keys(a.bell||{}).length})</summary>${Object.entries(a.bell||{}).sort((x,y)=>y[1].at-x[1].at).map(([id,x])=>`<div class="row between"><span class="grow">${e(x.t)}</span>${btn("admDel","احذف",u+"|"+id)}</div>`).join("")||'<p class="mute">مفيش رسائل، وأي رسالة هتفضل لحد ما تحذفها.</p>'}${Object.keys(a.bell||{}).length?btn("admClear","احذف كل رسائله",u):""}</details>
+    <p class="mute">بضغطة واحدة:</p><div class="row">${[10,50,-10,-50].map(n=>btn("admQuick",(n>0?"+":"−")+Math.abs(n),u+"|"+n)).join("")}${TPL.map((t,i)=>btn("admTpl",t,u+"|"+i)).join("")}</div>
     <div class="row">${btn("admPoints","زوّد / اخصم",u,"pri")}${btn("admSet","حدد الرصيد",u)}${btn("admTime","وقت يوم تاني",u+"|")}${btn("admZero","صفّر النهارده",u)}${btn("admCap","أقصى جلسة: "+(a.cap||240)+" د",u)}${btn("admShop",a.noShop?"افتح المتجر":"اقفل المتجر",u)}${btn("admMsg","رسالة",u)}</div>`); }).join("")
   + card("سجل تعديلاتك (على جهازك بس)",logGet().slice(0,20).map(l=>`<p class="mute">${fmtDay(dayIn("Africa/Cairo",l.at))} · ${e(nameOf(l.u))}: ${e(l.t)}</p>`).join("")||`<p class="mute">لسه فاضي.</p>`,"","wide");
 };
@@ -2013,6 +2013,11 @@ Object.assign(ACT,{
   admShop:u=>{ const on=!ADM[u]?.noShop; admSave(u,{noShop:on},on?"قفل المتجر":"فتح المتجر",on?"المتجر اتقفل عندك مؤقتًا.":"المتجر اتفتح تاني."); },
   admVoid:v=>{ const [u,d,id]=v.split("|"), x=dayDoc(d,u).ses?.[id]; if(!x) return; ask("تلغي جلسة "+x.m+" دقيقة؟",[["why","السبب (هيوصله)"]],o=>setTime(u,d,Math.max(0,Math.round(studied(d,u))-x.m),o.why,{void:{[id]:true}}),"الغي الجلسة"); },
   admMsg:u=>ask("رسالة لـ "+e(nameOf(u))+" (باسم جِسر)",[["m","الرسالة","area",""]],o=>{ if(o.m.trim()) send_(u,o.m.trim()); }),
+  admPick:u=>{ picked=u; render(true); },
+  admQuick:v=>{ const [u,n]=v.split("|"); admSave(u,{pts:db.inc(+n)},n+" نقطة",pointsNote(+n)); },
+  admTpl:v=>{ const [u,i]=v.split("|"); send_(u,TPL[i]); },
+  admDel:v=>{ const [u,id]=v.split("|"); db.set("admin/"+u,{bell:{[id]:db.del}}); toast("اتحذفت ✓"); },
+  admClear:u=>ask("تحذف كل رسائلك لـ "+e(nameOf(u))+"؟",[],()=>{ const ids=Object.keys(ADM[u]?.bell||{}); if(ids.length) db.set("admin/"+u,{bell:Object.fromEntries(ids.map(i=>[i,db.del]))}); },"احذف"),
   admAll:()=>ask("رسالة للكل باسم جِسر",[["m","الرسالة","area",""]],o=>{ if(o.m.trim()) others().forEach(u=>send_(u,o.m.trim())); }),
   admGift:()=>ask("مكافأة لكل صحابك",[["got","كام نقطة","number"],["why","السبب (هيوصلهم)"]],o=>{ const n=Math.round(+o.got); if(n>0) others().forEach(u=>admSave(u,{pts:db.inc(n)},"مكافأة "+n,pointsNote(n,o.why))); }),
   admCsv:()=>{ const q=x=>'"'+String(x).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
@@ -2039,12 +2044,22 @@ setInterval(()=>{ if(!me||!ready||!users[me]) return; const l=bellList()[0]; if(
 const update=async()=>{ if(!location.protocol.startsWith("http")) return; try{ const t=await (await fetch(location.pathname+"?t="+Date.now(),{cache:"no-store"})).text(), n=+(t.match(/const APPV=(\d+);/)||[])[1]; if(n>APPV&&new URLSearchParams(location.search).get("v")!==String(n)) location.replace(location.pathname+"?v="+n+location.hash); }catch{} };
 setInterval(update,300000); setTimeout(update,5000);
 /* ───── قراءة مباشرة من السيرفر (احتياطي للتحديث التلقائي) ───── */
+const stable=o=>JSON.stringify(o,(k,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort()):v);
 const who=u=>String(u).slice(0,6), proj=()=>FIREBASE_CONFIG.projectId||"تجربة";
-const pullMine=()=>db.pull("admin/"+me).then(d=>{ if(d&&JSON.stringify(d)!==JSON.stringify(ADM[me])){ ADM[me]=d; render(true); } return d; });
-setInterval(()=>{ if(me&&ready&&!document.hidden) pullMine().catch(()=>{}); },20000);
+const pullMine=()=>db.pull("admin/"+me).then(d=>{ if(d&&stable(d)!==stable(ADM[me])){ ADM[me]=d; render(); } return d; });
+setInterval(()=>{ if(me&&ready&&!document.hidden) pullMine().catch(()=>{}); },60000);
 ACT.check=()=>{ const out=$("chk"), head=`نسخة ${APPV} · المشروع ${proj()} · الحساب ${who(me)}`; out.textContent=head+"\n⏳ بقرا من السيرفر…";
   pullMine().then(d=>{ out.textContent=head+"\n"+(d?`✅ وصل: ${Object.keys(d.bell||{}).length} رسالة، وتعديل رصيد ${d.pts||0}`:"⚠️ مفيش أي حاجة متسجلة للحساب ده على السيرفر"); },
     err=>{ out.textContent=head+"\n❌ "+(err.code||err.message); }); };
+/* ───── السرعة ───── */
+var picked=""; const TPL=["يلا ذاكر 📚","عاش، كمّل كده 👏","شغّل المؤقت دلوقتي ⏱️"];
+function sel_(all){ return all.includes(picked)?picked:all.find(u=>u!==me)||me; }
+const svt=document.startViewTransition?.bind(document);
+function lite(){ const on=store("lite")!=="0"; document.documentElement.classList.toggle("lite",on); document.startViewTransition=on?null:svt; return on; }
+lite();
+ACT.lite=()=>{ store("lite",lite()?"0":"1"); lite(); render(true); };
+{ const prev=PAGES.settings; PAGES.settings=()=>prev()+card("⚡ وضع السرعة",`<p class="mute">بيقلل الحركات علشان الموقع يبقى أسرع على الموبايل.</p>${btn("lite",store("lite")!=="0"?"شغّال ✓ (اضغط للحركات الكاملة)":"مقفول (اضغط للسرعة)")}`,"","wide"); }
+document.head.insertAdjacentHTML("beforeend",`<style>html.lite *,html.lite *::before,html.lite *::after{animation-iteration-count:1!important;animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.08s!important;backdrop-filter:none!important}html.lite #bell.ring{animation-duration:1s!important;animation-iteration-count:3!important}html.lite #view>.card{content-visibility:auto;contain-intrinsic-size:auto 220px}</style>`);
 /* ───── الجرس ───── */
 const bellList=()=>Object.values(ADM[me]?.bell||{}).sort((a,b)=>b.at-a.at);
 const bell=document.createElement("button"); bell.type="button"; bell.dataset.a="bell"; bell.id="bell"; bell.setAttribute("aria-label","رسائل جِسر"); $("app").prepend(bell);
@@ -2069,7 +2084,7 @@ const F=":is(.card,.item,.tiles a,.tiles i,nav,.who,.coins,.acts)";
 document.head.insertAdjacentHTML("beforeend",`<style>
 html[data-fstyle=thick] ${F}{border-width:4px!important}
 html[data-fstyle=glow] ${F},html[data-fstyle=pulse] ${F}{box-shadow:0 0 14px color-mix(in srgb,var(--frame) 65%,transparent)!important}
-html[data-fstyle=pulse] ${F}{animation:jPulse 2s ease-in-out infinite alternate}
+html[data-fstyle=pulse] :is(nav,.coins){animation:jPulse 2s ease-in-out infinite alternate}
 @keyframes jPulse{to{box-shadow:0 0 2px var(--frame)}}
 #view.enter>*{animation:jIn .5s cubic-bezier(.2,.8,.2,1) both!important}
 #view.enter>:nth-child(2){animation-delay:.07s!important}#view.enter>:nth-child(3){animation-delay:.14s!important}#view.enter>:nth-child(n+4){animation-delay:.2s!important}
@@ -2077,8 +2092,7 @@ html[data-fstyle=pulse] ${F}{animation:jPulse 2s ease-in-out infinite alternate}
 .tiles a:hover i{transform:rotate(-8deg) scale(1.1)}.tiles i{transition:transform .25s}
 nav a[aria-current] svg,nav a[aria-current] .ei{animation:jPop .4s ease}@keyframes jPop{50%{scale:1.3}}
 dialog[open]{animation:jIn .3s ease}
-.bar i{position:relative;overflow:hidden}.bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#fff7,transparent);animation:jShine 2.4s linear infinite}
-@keyframes jShine{from{translate:-100% 0}to{translate:100% 0}}
+.bar i{position:relative;overflow:hidden}@keyframes jShine{from{translate:-100% 0}to{translate:100% 0}}
 .face.gold,.face.fire{animation:jAura 1.4s ease-in-out infinite alternate}@keyframes jAura{to{box-shadow:0 0 16px 3px #f5a524}}
 @media(prefers-reduced-motion:reduce){*,*::after{animation:none!important}}
 </style>`);
